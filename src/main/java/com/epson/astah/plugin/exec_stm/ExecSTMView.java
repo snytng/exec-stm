@@ -362,7 +362,6 @@ ListSelectionListener
 	boolean updateView = true;
 	private void updatePresentationView(IPresentation p) {
 		if(updateView == true){
-
 			// 選択図のビュープロパティーをクリアする
 			try {
 				diagramViewManager.clearAllViewProperties(selectedDiagram);
@@ -375,9 +374,6 @@ ListSelectionListener
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.BLUE);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.BLUE);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.BLUE);
-
-			//wait
-			try {Thread.sleep(500);}catch(Exception e){e.printStackTrace();}
 		}
 	}
 
