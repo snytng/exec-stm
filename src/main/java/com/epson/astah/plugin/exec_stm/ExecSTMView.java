@@ -8,8 +8,10 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.StringTokenizer;
 import java.util.Vector;
@@ -156,10 +158,15 @@ ListSelectionListener
 		return scrollPane;
 	}
 
+	// buttons
 	JButton addButton = null;
 	JButton execButton = null;
 	JButton clearButton = null;
+
+	// vertex(state) database
 	List<IVertex> nowVertex = null;
+	Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
+	Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
 
 	List<String> execResults = new ArrayList<String>();
 	List<IPresentation> execPresentations = new ArrayList<IPresentation>();
@@ -181,6 +188,7 @@ ListSelectionListener
 		execButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				// コマンド領域から文字列を取得し、行で分割する
 				String text = stmCommand.getText();
 				String[] labelIds = text.split("\n");
 
@@ -198,6 +206,9 @@ ListSelectionListener
 
 				// 実行開始
 				nowVertex = new ArrayList<IVertex>();
+				shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+				deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+
 				for(String line : labelIds){
 					if(line.contains(":") == false){
 						continue;
@@ -215,6 +226,7 @@ ListSelectionListener
 						if(p.getLabel().equals(label)){
 							System.out.println("p:" + p.getLabel());
 
+							//　遷移だったら、
 							if(p.getModel() instanceof ITransition){
 								ITransition t = (ITransition)p.getModel();
 
@@ -234,10 +246,12 @@ ListSelectionListener
 									}
 								}
 
+								// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
 								for(IVertex nv : nowVertex){
 									ITransition[] vts = nv.getOutgoings();
 									for(ITransition vt : vts){
 										if(getTransitionName(vt).equals(getTransitionName(t))){
+
 											System.out.println(getTransitionName(vt));
 											execResults.add(getTransitionName(vt));
 											execPresentations.add(getPresentation(vt));
@@ -333,11 +347,13 @@ ListSelectionListener
 
 	// exec STM functions
 	private String getTransitionName(ITransition t) {
-		if(isNullTransition(t)){
-			return  "---> null";
-		} else {
-			return "--->" + t.getEvent();
-		}
+		String guard = t.getGuard();
+		String gstr = guard.equals("") ? "-" : "[" + guard + "]";
+
+		String event = t.getEvent();
+		String estr = event.equals("") ? "null" : event;
+
+		return  "-" + gstr + "-> " + estr;
 	}
 
 	// stm view functions
@@ -352,7 +368,7 @@ ListSelectionListener
 					break;
 				}
 			}
-			
+
 		}catch(Exception e){
 			e.printStackTrace();
 		}
@@ -371,15 +387,15 @@ ListSelectionListener
 			}
 
 			System.out.println("exec-stm setViewProperties " + p.getLabel() + ":" + p.getID());
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.BLUE);				
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.BLUE);				
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.BLUE);
+			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
+			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
+			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
 		}
 	}
 
 
 	private boolean isNullTransition(ITransition t){
-		return (t.getName().equals(null) || t.getName().equals(""));
+		return (t.getGuard().equals("") && t.getEvent().equals(""));
 	}
 
 	private String getVertexName(IVertex v) {
@@ -390,20 +406,21 @@ ListSelectionListener
 		return "(EntryPoint:" + v.getName()+ ")";
 	}
 
-
 	private void goNextVertex(IVertex v, List<String> execResults, IPresentation p, List<IPresentation> execPresentations) {
 		// 状態に入ったら、開始疑似状態やnull遷移で進めるところまで進む 上限100回
-		NEXT: for(int i =0; i < 100; i++){
+		NEXT: for(int i = 0; i < 100; i++){
 			//開始疑似状態へ進む
 			if(v instanceof IState){
 				IState s = (IState)v;
 				System.out.println(s.getName() + " is IState");
+
 				IVertex[] svs = s.getSubvertexes();
 				LOOP: for(IVertex sv : svs){
 					System.out.println(s.getName() + " has " + sv.getName());
 					if(sv instanceof IPseudostate){
 						IPseudostate pse = (IPseudostate)sv;
 						System.out.println(pse.getName() + " is IPseudoState");
+
 						if(pse.isInitialPseudostate() == true){
 							System.out.println(pse.getName() + " is InitialPseudoState");
 							v = pse;
@@ -413,6 +430,7 @@ ListSelectionListener
 							updatePresentationView(getPresentation(v));				
 
 							break LOOP;
+
 						}
 					}
 				}
@@ -435,6 +453,36 @@ ListSelectionListener
 					execPresentations.add(getPresentation(v));
 					updatePresentationView(getPresentation(v));				
 
+					if(v instanceof IPseudostate){
+						IPseudostate pse = (IPseudostate)v;
+						IVertex cv = (IVertex)pse.getContainer();
+						if(cv != null){
+							if(pse.isShallowHistoryPseudostate()){
+								System.out.println(pse.getName() + " is ShallowHistoryPseudoState");
+								if(shallowHistoryPseudostateMap.isEmpty() == true){
+									shallowHistoryPseudostateMap.put(cv, pse);
+								} else {
+									v = shallowHistoryPseudostateMap.get(cv);
+									System.out.println(getVertexName(v));
+									execResults.add(getVertexName(v));
+									execPresentations.add(getPresentation(v));
+									updatePresentationView(getPresentation(v));				
+								}
+							} else if(pse.isDeepHistoryPseudostate()){
+								System.out.println(pse.getName() + " is DeepHistoryPseudoState");
+								if(deepHistoryPseudostateMap.isEmpty() == true){
+									deepHistoryPseudostateMap.put(cv, pse);
+								} else {
+									v = deepHistoryPseudostateMap.get(cv);
+									System.out.println(getVertexName(v));
+									execResults.add(getVertexName(v));
+									execPresentations.add(getPresentation(v));
+									updatePresentationView(getPresentation(v));				
+								}
+							}
+						}
+					}
+
 					continue NEXT;
 				}
 			}
@@ -449,8 +497,20 @@ ListSelectionListener
 		if(v != null){
 			System.out.println(">>[" + v.getName() + "]");
 		}
+	} while(v != null);
+
+	// 履歴処理
+	if(nowVertex.size() > 1){
+		for(int i = 1; i < nowVertex.size(); i++){
+			IVertex cv = nowVertex.get(i);
+			if(shallowHistoryPseudostateMap.containsKey(cv)){
+				shallowHistoryPseudostateMap.put(cv, nowVertex.get(i-1));
+			} else if(deepHistoryPseudostateMap.containsKey(cv)){
+				deepHistoryPseudostateMap.put(cv, nowVertex.get(0));
+			}
+		}
 	}
-	while(v != null);
+
 	}
 
 
@@ -866,11 +926,11 @@ ListSelectionListener
 	// ListSelectionListener
 	@Override
 	public void valueChanged(ListSelectionEvent e) {
-        if (e.getValueIsAdjusting()) {
-            return;
-        }
+		if (e.getValueIsAdjusting()) {
+			return;
+		}
 
-        int index = textList.getSelectedIndex();
+		int index = textList.getSelectedIndex();
 		System.out.println("selected line no=" + index);
 
 		IPresentation p = execPresentations.get(index);
