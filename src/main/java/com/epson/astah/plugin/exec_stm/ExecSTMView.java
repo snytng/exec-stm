@@ -30,6 +30,7 @@ import com.change_vision.jude.api.inf.exception.ProjectNotFoundException;
 import com.change_vision.jude.api.inf.model.IActivityDiagram;
 import com.change_vision.jude.api.inf.model.IClass;
 import com.change_vision.jude.api.inf.model.IClassDiagram;
+import com.change_vision.jude.api.inf.model.IComment;
 import com.change_vision.jude.api.inf.model.ICommunicationDiagram;
 import com.change_vision.jude.api.inf.model.IDataFlow;
 import com.change_vision.jude.api.inf.model.IDataFlowDiagram;
@@ -179,7 +180,11 @@ ListSelectionListener
 			@Override
 			public void actionPerformed(ActionEvent e) {
 				for(IPresentation p: selectedPresentations){
-					stmCommand.setText(stmCommand.getText() + "\n" + p.getLabel() + ":" + p.getID());
+					if(p instanceof IComment){
+						stmCommand.setText(stmCommand.getText() + "\n" + ((IComment)p).getBody());					
+					} else {
+						stmCommand.setText(stmCommand.getText() + "\n" + p.getLabel() + ":" + p.getID());
+					}
 				}
 			}
 		});
@@ -270,49 +275,55 @@ ListSelectionListener
 									}
 								}
 
-							} else if(p.getModel() instanceof IVertex){
+
+							}
+							// 状態だったら、
+							else if(p.getModel() instanceof IVertex){
 								IVertex v = (IVertex)p.getModel();
 								if(p.getID().equals(id)){
-									System.out.println(getVertexName(v));
-									execResults.add(getVertexName(v));
-									execPresentations.add(getPresentation(v));
-									updatePresentationView(getPresentation(v));				
 
-									// 現在の状態がある場合には、一致結果を表示
-									if(nowVertex.size() != 0){
-										int i = 0;
+									// 現在の状態がなければ、開始点にする
+									if(nowVertex.size() == 0){
+										System.out.println(getVertexName(v));
+										execResults.add(getVertexName(v));
+										execPresentations.add(getPresentation(v));
+										updatePresentationView(getPresentation(v));		
+
+										goNextVertex(v, execResults, p, execPresentations);
+
+									} 
+									// 現在の状態がある場合には、一致結果を表示＝IS_IN
+									else {
 										boolean b = false;
+										IVertex v0 = nowVertex.get(0);
 										for(IVertex nv : nowVertex){
 											if(nv == v){
-												if(i == 0){
-													System.out.println("<=== OK (Equals)");
-													execResults.add("<=== OK (Equals)");
-													execPresentations.add(getPresentation(v));
-													updatePresentationView(getPresentation(v));				
+												if(nv == v0){
+													System.out.println("<=== OK. Equals " + getVertexName(v));
+													execResults.add("<=== OK. Equals " + getVertexName(v));
+													execPresentations.add(getPresentation(v0));
+													updatePresentationView(getPresentation(v0));				
 
 												} else {
-													System.out.println("<=== OK (Includes)");
-													execResults.add("<=== OK (Includs)");
-													execPresentations.add(getPresentation(v));
-													updatePresentationView(getPresentation(v));				
+													System.out.println("<=== OK. Subset Of " + getVertexName(v));
+													execResults.add("<=== OK. Subset Of " + getVertexName(v));
+													execPresentations.add(getPresentation(v0));
+													updatePresentationView(getPresentation(v0));				
 
 												}
 												b = true;
 												break;
 											}
-											i++;
 										}
+
 										if(b == false){
-											System.out.println("<=== NG");
-											execResults.add("<=== NG");
-											execPresentations.add(getPresentation(v));
-											updatePresentationView(getPresentation(v));				
+											System.out.println("<=== NG. Not In " + getVertexName(v));
+											execResults.add("<=== NG. Not In " + getVertexName(v));
+											execPresentations.add(getPresentation(v0));
+											updatePresentationView(getPresentation(v0));		
 
 										}
-									}
-
-									goNextVertex(v, execResults, p, execPresentations);
-
+									} 
 									break LOOP;
 								}
 
@@ -375,21 +386,74 @@ ListSelectionListener
 		return ret;
 	}
 
-	boolean updateView = true;
+	boolean updateView = false;
 	private void updatePresentationView(IPresentation p) {
 		if(updateView == true){
 			// 選択図のビュープロパティーをクリアする
 			try {
 				diagramViewManager.clearAllViewProperties(selectedDiagram);
-				System.out.println("exec-stm clearAllViewProperties");
 			} catch (InvalidUsingException e) {
 				e.printStackTrace();
 			}
 
-			System.out.println("exec-stm setViewProperties " + p.getLabel() + ":" + p.getID());
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
+		}
+	}
+
+	private boolean showPresentationVertexs = true;
+	private void updatePresentationViewEx(List<IPresentation> ps, int index) {
+		IPresentation p = ps.get(index);
+
+		// 選択図のビュープロパティーをクリアする
+		try {
+			diagramViewManager.clearAllViewProperties(selectedDiagram);
+		} catch (InvalidUsingException e) {
+			e.printStackTrace();
+		}
+
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
+
+		// 状態の入れ子を表示する
+		if(showPresentationVertexs == true){
+			if(p.getModel() instanceof IVertex){
+				IVertex v = (IVertex)p.getModel();
+				IPresentation pp = null;
+				while((v = (IVertex)v.getContainer()) != null){
+					pp = getPresentation(v);
+					diagramViewManager.setViewProperty(pp, IDiagramViewManager.BACKGROUND_COLOR, Color.PINK);				
+					diagramViewManager.setViewProperty(pp, IDiagramViewManager.BORDER_COLOR, Color.PINK);				
+					diagramViewManager.setViewProperty(pp, IDiagramViewManager.LINE_COLOR, Color.PINK);
+				}
+
+			} else if(p.getModel() instanceof ITransition){
+				IVertex sv = null;
+				IPresentation svp = null;
+				for(int i = index - 1; i >= 0; i--){
+					svp = ps.get(i);
+					if(svp.getModel() instanceof IVertex){
+						sv = (IVertex)svp.getModel();
+						break;
+					}
+				}
+
+				if(sv != null){
+					svp = getPresentation(sv);
+					diagramViewManager.setViewProperty(svp, IDiagramViewManager.BACKGROUND_COLOR, Color.GREEN);				
+					diagramViewManager.setViewProperty(svp, IDiagramViewManager.BORDER_COLOR, Color.GREEN);				
+					diagramViewManager.setViewProperty(svp, IDiagramViewManager.LINE_COLOR, Color.GREEN);
+
+					while((sv = (IVertex)sv.getContainer()) != null){
+						svp = getPresentation(sv);
+						diagramViewManager.setViewProperty(svp, IDiagramViewManager.BACKGROUND_COLOR, new Color(200,255,200));				
+						diagramViewManager.setViewProperty(svp, IDiagramViewManager.BORDER_COLOR, new Color(200,255,200));				
+						diagramViewManager.setViewProperty(svp, IDiagramViewManager.LINE_COLOR, new Color(200,250,200));
+					}
+				}
+			}
 		}
 	}
 
@@ -406,6 +470,7 @@ ListSelectionListener
 		return "(EntryPoint:" + v.getName()+ ")";
 	}
 
+	private boolean showInitialPseudoState = false;
 	private void goNextVertex(IVertex v, List<String> execResults, IPresentation p, List<IPresentation> execPresentations) {
 		// 状態に入ったら、開始疑似状態やnull遷移で進めるところまで進む 上限100回
 		NEXT: for(int i = 0; i < 100; i++){
@@ -424,10 +489,13 @@ ListSelectionListener
 						if(pse.isInitialPseudostate() == true){
 							System.out.println(pse.getName() + " is InitialPseudoState");
 							v = pse;
-							System.out.println(getInitialPseudoStateName(v));
-							execResults.add(getInitialPseudoStateName(v));
-							execPresentations.add(getPresentation(v));
-							updatePresentationView(getPresentation(v));				
+
+							if(showInitialPseudoState == true){
+								System.out.println(getInitialPseudoStateName(v));
+								execResults.add(getInitialPseudoStateName(v));
+								execPresentations.add(getPresentation(v));
+								updatePresentationView(getPresentation(v));
+							}
 
 							break LOOP;
 
@@ -931,27 +999,10 @@ ListSelectionListener
 		}
 
 		int index = textList.getSelectedIndex();
-		System.out.println("selected line no=" + index);
 
 		IPresentation p = execPresentations.get(index);
-		updatePresentationView(p);				
-
-		// TODO リストの要素に対応する図要素をフォーカスする
-		/*
-		if(selectedPresentation != null){
-			removeDiagaramListeners();
-
-			ITransactionManager tm = projectAccessor.getTransactionManager();
-			tm.beginTransaction();
-			//diagramViewManager.selectAll(); //test
-			diagramViewManager.select(selectedPresentation);
-			diagramViewManager.showInDiagramEditor(selectedPresentation);
-			tm.endTransaction();
-
-			addDiagramListeners();
-		}
-		 */
-
+		//updatePresentationView(p);		
+		updatePresentationViewEx(execPresentations, index);				
 	}
 
 }

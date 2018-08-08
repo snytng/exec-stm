@@ -3,7 +3,7 @@ Bundle-Description: %bundle.description
 Bundle-SymbolicName: com.epson.astah.plugin.exec_stm; singleton:=true
 Built-By: 0098017
 Bundle-ManifestVersion: 2
-Bnd-LastModified: 1533565346896
+Bnd-LastModified: 1533740903349
 Embed-Dependency: *;scope=compile|runtime;type=!pom
 Import-Package: com.change_vision.jude.api.inf;resolution:=optional,co
  m.change_vision.jude.api.inf.exception;resolution:=optional,com.chang
@@ -11,7 +11,7 @@ Import-Package: com.change_vision.jude.api.inf;resolution:=optional,co
  de.api.inf.presentation;resolution:=optional,com.change_vision.jude.a
  pi.inf.project;resolution:=optional,com.change_vision.jude.api.inf.ui
  ;resolution:=optional,com.change_vision.jude.api.inf.view;resolution:
- =optional,com.epson.astah.plugin.exec_stm;version="0.3";resolution:=o
+ =optional,com.epson.astah.plugin.exec_stm;version="0.4";resolution:=o
  ptional,javax.swing;resolution:=optional,javax.swing.event;resolution
  :=optional,org.osgi.framework;resolution:=optional
 Tool: Bnd-0.0.255
@@ -20,8 +20,8 @@ Export-Package: com.epson.astah.plugin.exec_stm;uses:="com.change_visi
  change_vision.jude.api.inf.view,com.change_vision.jude.api.inf.model,
  javax.swing.event,org.osgi.framework,com.change_vision.jude.api.inf.u
  i,com.change_vision.jude.api.inf.presentation,com.change_vision.jude.
- api.inf,javax.swing";version="0.3"
-Bundle-Version: 0.3
+ api.inf,javax.swing";version="0.4"
+Bundle-Version: 0.4
 Bundle-Name: %bundle.name
 Bundle-Activator: com.epson.astah.plugin.exec_stm.Activator
 Private-Package: com.epson.astah.plugin.exec_stm.internal.*
