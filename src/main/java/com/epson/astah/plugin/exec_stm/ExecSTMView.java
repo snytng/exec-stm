@@ -99,21 +99,65 @@ IEntitySelectionListener
 		centerPanel.add(createTextPane());
 		centerPanel.add(createLabelPane());
 		add(centerPanel, BorderLayout.CENTER);
+		
+		// 内容の初期化
+		initPanes(); 
 	}
 
+	private void initPanes(){
+		stmCommand.setText(VIEW_BUNDLE.getString("Edit.text"));
+		textList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")});
+	}
+	
 	private void addDiagramListeners(){
 		diagramViewManager.addDiagramEditorSelectionListener(this);
 		diagramViewManager.addEntitySelectionListener(this);	
 	}
 
+	// panes
+	JTextArea stmCommand = null;
+	private Container createTextPane() {
+		JScrollPane scrollPane = null;
+
+		stmCommand = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
+		/*
+		 * TODO stmCommandを選択するとどこを選択しているかを表示したい
+		stmCommand.addCaretListener(new CaretListener() {
+			
+			@Override
+			public void caretUpdate(CaretEvent e) {
+				try {
+					// 行数を取得する
+		            int offset = stmCommand.getCaretPosition();
+		            int linecount = stmCommand.getLineOfOffset(offset);
+		            int start = stmCommand.getLineStartOffset(linecount);
+		            int end = stmCommand.getLineEndOffset(linecount);
+					String line = stmCommand.getText(start, end - start).replaceAll("\n", "");
+					System.out.println("stmCommand selected text=" + line);
+					
+					String[] labelId = getLabelAndID(line);
+					IPresentation p = getPresentationByID(labelId[1]);
+					if(p != null){
+						updatePresentationViewEx(p, Color.BLUE);
+					}
+				} catch (BadLocationException e1) {
+					e1.printStackTrace();
+				}
+			}
+		});
+		 */
+
+		scrollPane = new JScrollPane(stmCommand);
+		return scrollPane;
+	}
 
 	static JList<String> textList = null;
 	private Container createLabelPane() {
 		JScrollPane scrollPane = null;
 
-		textList = new JList<String>(new String[]{});
+		textList = new JList<String>(new String[]{VIEW_BUNDLE.getString("Result.text")});
 		textList.addListSelectionListener(new ListSelectionListener() {
-			
+
 			@Override
 			public void valueChanged(ListSelectionEvent e) {
 				if (e.getValueIsAdjusting()) {
@@ -126,17 +170,6 @@ IEntitySelectionListener
 		});
 
 		scrollPane = new JScrollPane(textList);
-		return scrollPane;
-	}
-
-	JTextArea stmCommand = null;
-	private Container createTextPane() {
-		JScrollPane scrollPane = null;
-
-		stmCommand = new JTextArea();
-		stmCommand.setText("Edit here");
-
-		scrollPane = new JScrollPane(stmCommand);
 		return scrollPane;
 	}
 
@@ -322,8 +355,7 @@ IEntitySelectionListener
 		clearButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				stmCommand.setText(null);
-				textList.setListData(new String[]{});
+				initPanes();
 			}
 		});
 
@@ -346,15 +378,16 @@ IEntitySelectionListener
 		}
 		return true;
 	}
-	
+
 	private static final String LABELIDSEPARATOR = ":";
 	private String getLabelAndIDString(IPresentation p){
 		return (p.getLabel() + LABELIDSEPARATOR + p.getID());	
 	}
 	private String[] getLabelAndID(String labelIDString){
-		return labelIDString.split(LABELIDSEPARATOR);
+		return labelIDString
+				.split(LABELIDSEPARATOR);
 	}
-	
+
 	private String getTransitionName(ITransition t) {
 		String guard = t.getGuard();
 		String gstr = guard.equals("") ? "-" : "[" + guard + "]";
@@ -366,7 +399,6 @@ IEntitySelectionListener
 	}
 
 	// stm view functions
-
 	private IPresentation getPresentation(INamedElement ne){
 		IPresentation ret = null;
 		try {
@@ -387,19 +419,24 @@ IEntitySelectionListener
 	boolean updateView = false;
 	private void updatePresentationView(IPresentation p) {
 		if(updateView == true){
-			// 選択図のビュープロパティーをクリアする
-			try {
-				diagramViewManager.clearAllViewProperties(selectedDiagram);
-			} catch (InvalidUsingException e) {
-				e.printStackTrace();
-			}
-
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
+			updatePresentationViewEx(p, Color.MAGENTA);
 		}
 	}
 
+	private void updatePresentationViewEx(IPresentation p, Color c){
+		// 選択図のビュープロパティーをクリアする
+		try {
+			diagramViewManager.clearAllViewProperties(selectedDiagram);
+		} catch (InvalidUsingException e) {
+			e.printStackTrace();
+		}
+
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, c);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, c);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, c);
+	}
+	
+	
 	private boolean showPresentationVertexs = true;
 	private void updatePresentationViewEx(List<IPresentation> ps, int index) {
 		IPresentation p = ps.get(index);
@@ -415,7 +452,7 @@ IEntitySelectionListener
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
-		
+
 
 		// 状態の入れ子を表示する
 		if(showPresentationVertexs == true){
@@ -612,7 +649,7 @@ IEntitySelectionListener
 			ex.printStackTrace();
 		}
 	}
-	
+
 	IDiagram selectedDiagram = null;
 	IPresentation[] selectedPresentations = null;
 	private void updateViewProperties(IDiagram diagram) throws InvalidUsingException {
