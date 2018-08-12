@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -91,7 +92,7 @@ IEntitySelectionListener
 	private void initComponents() {
 		// 一番上はボタンパネル
 		setLayout(new BorderLayout());
-		add(createButtonPane(), BorderLayout.PAGE_START);
+		add(createOperationPane(), BorderLayout.PAGE_START);
 
 		// 真ん中にテキストとラベル
 		JPanel centerPanel = new JPanel();
@@ -99,16 +100,28 @@ IEntitySelectionListener
 		centerPanel.add(createTextPane());
 		centerPanel.add(createLabelPane());
 		add(centerPanel, BorderLayout.CENTER);
-		
+
 		// 内容の初期化
-		initPanes(); 
+		initAllPanes(); 
 	}
 
-	private void initPanes(){
-		stmCommand.setText(VIEW_BUNDLE.getString("Edit.text"));
-		textList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")});
+	private void initAllPanes(){
+		initEditPane();
+		initResultPane();
 	}
-	
+
+	private void initEditPane(){
+		stmCommand.setText(VIEW_BUNDLE.getString("Edit.text") + "\n");
+	}
+
+	private void initResultPane() {
+		initExecuteDatabase();
+
+		textList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")  + "\n"});
+		execLabel.setText(getExecuteResult());
+
+	}
+
 	private void addDiagramListeners(){
 		diagramViewManager.addDiagramEditorSelectionListener(this);
 		diagramViewManager.addEntitySelectionListener(this);	
@@ -120,33 +133,6 @@ IEntitySelectionListener
 		JScrollPane scrollPane = null;
 
 		stmCommand = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
-		/*
-		 * TODO stmCommandを選択するとどこを選択しているかを表示したい
-		stmCommand.addCaretListener(new CaretListener() {
-			
-			@Override
-			public void caretUpdate(CaretEvent e) {
-				try {
-					// 行数を取得する
-		            int offset = stmCommand.getCaretPosition();
-		            int linecount = stmCommand.getLineOfOffset(offset);
-		            int start = stmCommand.getLineStartOffset(linecount);
-		            int end = stmCommand.getLineEndOffset(linecount);
-					String line = stmCommand.getText(start, end - start).replaceAll("\n", "");
-					System.out.println("stmCommand selected text=" + line);
-					
-					String[] labelId = getLabelAndID(line);
-					IPresentation p = getPresentationByID(labelId[1]);
-					if(p != null){
-						updatePresentationViewEx(p, Color.BLUE);
-					}
-				} catch (BadLocationException e1) {
-					e1.printStackTrace();
-				}
-			}
-		});
-		 */
-
 		scrollPane = new JScrollPane(stmCommand);
 		return scrollPane;
 	}
@@ -165,7 +151,7 @@ IEntitySelectionListener
 				}
 
 				int index = textList.getSelectedIndex();
-				updatePresentationViewEx(execPresentations, index);				
+				updatePresentationView(execPresentations, index);
 			}
 		});
 
@@ -177,28 +163,46 @@ IEntitySelectionListener
 	JButton addButton = null;
 	JButton execButton = null;
 	JButton clearButton = null;
+	JButton clearExecButton = null;
+
+	// labels
+	JLabel execLabel = null;
 
 	// vertex(state) database
 	List<IVertex> nowVertex = null;
 	Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
 	Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
 
+	// exec database
+	String[] commandStrings = null;
+	int commandStringsIndex = 0;
+	IPresentation[] diagramPresentations = null;
+
+	// results database
 	List<String> execResults = new ArrayList<String>();
 	List<IPresentation> execPresentations = new ArrayList<IPresentation>();
 
-	private Container createButtonPane() {
+	private Container createOperationPane() {
 		JPanel buttonPanel = new JPanel();
 
 		addButton = new JButton(VIEW_BUNDLE.getString("AddButton.name"));
 		addButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				for(IPresentation p: selectedPresentations){
-					if(p.getModel() instanceof IComment){
-						IComment c = (IComment)p.getModel();
-						stmCommand.setText(stmCommand.getText() + "\n" + c.getBody());					
-					} else {
-						stmCommand.setText(stmCommand.getText() + "\n" + getLabelAndIDString(p));
+				if(selectedPresentations != null){
+					for(IPresentation p: selectedPresentations){
+						int cpos = stmCommand.getCaretPosition();
+						String stmCommandString = stmCommand.getText();
+						String beforecpos = stmCommandString.substring(0, cpos);
+						String aftercpos = stmCommandString.substring(cpos);
+						String insertString = "";
+						if(p.getModel() instanceof IComment){
+							IComment c = (IComment)p.getModel();
+							insertString = c.getBody() + "\n";					
+						} else {
+							insertString = getCommandString(p) + "\n";
+						}
+						stmCommand.setText(beforecpos + insertString + aftercpos);					
 					}
 				}
 			}
@@ -208,145 +212,19 @@ IEntitySelectionListener
 		execButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// コマンド領域から文字列を取得し、行で分割する
-				String text = stmCommand.getText();
-				String[] labelIds = text.split("\n");
+				prepareExecuteCommands();
 
-				execResults = new ArrayList<String>();
-				execPresentations = new ArrayList<IPresentation>();
-
-				// 今の状態マシン図を取得
-				IPresentation[] ps = null;
-				try{
-					ps = selectedDiagram.getPresentations();
-				}catch(Exception ex){
-					ex.printStackTrace();
+				if(prepareExecuteView()== false){
 					return;
 				}
 
-				// 実行開始
-				nowVertex = new ArrayList<IVertex>();
-				shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
-				deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+				initExecuteDatabase();
 
-				for(String line : labelIds){
-					if(isExecutableLine(line) == false){
-						continue;
-					}
-
-					String[] labelId = getLabelAndID(line);
-					String label = labelId[0];
-					String id = labelId[1];
-					System.out.println("label:id=" + label + ":" + id);
-
-					LOOP: for(IPresentation p : ps){
-						if(p.getLabel().equals(label)){
-							System.out.println("p:" + p.getLabel());
-
-							//　遷移だったら、
-							if(p.getModel() instanceof ITransition){
-								ITransition t = (ITransition)p.getModel();
-
-								// 最初に遷移が指定されていたら、元状態を現在の状態に設定する
-								if(nowVertex.size() == 0){
-									if(p.getID().equals(id)){
-										IVertex v = t.getSource();
-										System.out.println(getVertexName(v));
-										execResults.add(getVertexName(v));
-										execPresentations.add(getPresentation(v));
-										updatePresentationView(getPresentation(v));				
-
-										nowVertex.add(v);
-
-									} else {
-										continue LOOP;
-									}
-								}
-
-								// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
-								for(IVertex nv : nowVertex){
-									ITransition[] vts = nv.getOutgoings();
-									for(ITransition vt : vts){
-										if(getTransitionName(vt).equals(getTransitionName(t))){
-
-											System.out.println(getTransitionName(vt));
-											execResults.add(getTransitionName(vt));
-											execPresentations.add(getPresentation(vt));
-											updatePresentationView(getPresentation(vt));				
-
-											IVertex v = vt.getTarget();
-											System.out.println(getVertexName(v));
-											execResults.add(getVertexName(v));
-											execPresentations.add(getPresentation(v));
-											updatePresentationView(getPresentation(v));				
-
-											goNextVertex(v, execResults, p, execPresentations);
-
-											break LOOP;
-										}
-									}
-								}
-
-							}
-							// 状態だったら、
-							else if(p.getModel() instanceof IVertex){
-								IVertex v = (IVertex)p.getModel();
-								if(p.getID().equals(id)){
-
-									// 現在の状態がなければ、開始点にする
-									if(nowVertex.size() == 0){
-										System.out.println(getVertexName(v));
-										execResults.add(getVertexName(v));
-										execPresentations.add(getPresentation(v));
-										updatePresentationView(getPresentation(v));		
-
-										goNextVertex(v, execResults, p, execPresentations);
-
-									} 
-									// 現在の状態がある場合には、一致結果を表示＝IS_IN
-									else {
-										boolean b = false;
-										IVertex v0 = nowVertex.get(0);
-										for(IVertex nv : nowVertex){
-											if(nv == v){
-												if(nv == v0){
-													System.out.println("<=== OK. Equals " + getVertexName(v));
-													execResults.add("<=== OK. Equals " + getVertexName(v));
-													execPresentations.add(getPresentation(v0));
-													updatePresentationView(getPresentation(v0));				
-
-												} else {
-													System.out.println("<=== OK. Subset Of " + getVertexName(v));
-													execResults.add("<=== OK. Subset Of " + getVertexName(v));
-													execPresentations.add(getPresentation(v0));
-													updatePresentationView(getPresentation(v0));				
-
-												}
-												b = true;
-												break;
-											}
-										}
-
-										if(b == false){
-											System.out.println("<=== NG. Not In " + getVertexName(v));
-											execResults.add("<=== NG. Not In " + getVertexName(v));
-											execPresentations.add(getPresentation(v0));
-											updatePresentationView(getPresentation(v0));		
-
-										}
-									} 
-									break LOOP;
-								}
-
-							} else {
-								System.out.println("p is not ITransition or IVertex");
-							}
-						}
-
-					}
+				for(String commandString : commandStrings){
+					executeCommand(commandString);
 				}
 
-				textList.setListData(execResults.toArray(new String[0]));
+				execLabel.setText(getExecuteResult());
 			}
 
 		});
@@ -355,37 +233,213 @@ IEntitySelectionListener
 		clearButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				initPanes();
+				initAllPanes();
 			}
 		});
 
+		clearExecButton = new JButton(VIEW_BUNDLE.getString("ClearExecButton.name"));
+		clearExecButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				initResultPane();
+			}
+		});
+
+		execLabel = new JLabel();
+		execLabel.setText(getExecuteResult());
+
 		buttonPanel.add(addButton);
+		buttonPanel.add(new JPanel());
 		buttonPanel.add(execButton);
+		buttonPanel.add(execLabel);
+		buttonPanel.add(new JPanel());
+		buttonPanel.add(clearExecButton);
 		buttonPanel.add(clearButton);
 
 		return buttonPanel;
 	}
 
 	// exec STM functions
-	private boolean isExecutableLine(String line){
-		// コメント行
+	private String getExecuteResult(){
+		if(execResults.size() == 0){
+			return "OK:-/NG:-";
+		}
+
+		int ok = 0;
+		int ng = 0;
+		for(String result : execResults){
+			if(result.contains("<=== OK")){
+				ok++;
+			}
+			if(result.contains("<=== NG")){
+				ng++;
+			}
+		}
+		return "OK:" + ok + "/" + "NG:" + ng;
+	}
+
+	private void prepareExecuteCommands() {
+		// コマンド領域から文字列を取得し、行で分割する
+		commandStrings = stmCommand
+				.getText()
+				.split("\n");
+	}
+
+	private boolean prepareExecuteView(){
+		// 選択している状態マシン図の要素を取得
+		diagramPresentations = null;
+		try{
+			diagramPresentations = selectedDiagram.getPresentations();
+		}catch(Exception ex){
+			ex.printStackTrace();
+		}
+		return (diagramPresentations != null);
+	}
+
+	private void initExecuteDatabase(){
+		// 状態遷移実行のためのデータをリセット
+		nowVertex = new ArrayList<IVertex>();
+		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+
+		// 結果表示のデータをリセット
+		execResults = new ArrayList<String>();
+		execPresentations = new ArrayList<IPresentation>();
+	}
+
+
+	private void executeCommand(String commandString) {
+		if(isExecutableCommand(commandString) == false){
+			return;
+		}
+
+		String[] command = getCommand(commandString);
+		String label = command[0];
+		String id = command[1];
+		System.out.println("command label:id=" + label + ":" + id);
+
+		LOOP: for(IPresentation p : diagramPresentations){
+			if(p.getLabel().equals(label)){
+				System.out.println("p:" + p.getLabel());
+
+				//　もし遷移だったら、
+				if(p.getModel() instanceof ITransition){
+					ITransition t = (ITransition)p.getModel();
+
+					// 最初に遷移が指定されていたら、遷移元状態を現在の状態に設定する
+					if(nowVertex.size() == 0){
+						if(p.getID().equals(id)){
+							IVertex v = t.getSource();
+							System.out.println(getVertexName(v));
+							execResults.add(getVertexName(v));
+							execPresentations.add(getPresentation(v));
+
+							nowVertex.add(v);
+
+						} else {
+							continue LOOP;
+						}
+					}
+
+					// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
+					for(IVertex nv : nowVertex){
+						ITransition[] vts = nv.getOutgoings();
+						for(ITransition vt : vts){
+							if(getTransitionName(vt).equals(getTransitionName(t))){
+
+								System.out.println(getTransitionName(vt));
+								execResults.add(getTransitionName(vt));
+								execPresentations.add(getPresentation(vt));
+
+								IVertex v = vt.getTarget();
+								System.out.println(getVertexName(v));
+								execResults.add(getVertexName(v));
+								execPresentations.add(getPresentation(v));
+
+								goNextVertex(v, execResults, p, execPresentations);
+
+								break LOOP;
+							}
+						}
+					}
+
+				}
+				// もし状態だったら、
+				else if(p.getModel() instanceof IVertex){
+					IVertex v = (IVertex)p.getModel();
+					if(p.getID().equals(id)){
+
+						// 現在の状態がなければ、開始点にする
+						if(nowVertex.size() == 0){
+							System.out.println(getVertexName(v));
+							execResults.add(getVertexName(v));
+							execPresentations.add(getPresentation(v));
+
+							goNextVertex(v, execResults, p, execPresentations);
+
+						} 
+						// 現在の状態がある場合には、一致結果を表示（IS_IN評価）
+						else {
+							boolean b = false;
+							IVertex v0 = nowVertex.get(0);
+							for(IVertex nv : nowVertex){
+								if(nv == v){
+									if(nv == v0){
+										System.out.println("<=== OK. Equals " + getVertexName(v));
+										execResults.add("<=== OK. Equals " + getVertexName(v));
+										execPresentations.add(getPresentation(v0));
+
+									} else {
+										System.out.println("<=== OK. Subset Of " + getVertexName(v));
+										execResults.add("<=== OK. Subset Of " + getVertexName(v));
+										execPresentations.add(getPresentation(v0));
+
+									}
+									b = true;
+									break;
+								}
+							}
+
+							if(b == false){
+								System.out.println("<=== NG. Not In " + getVertexName(v));
+								execResults.add("<=== NG. Not In " + getVertexName(v));
+								execPresentations.add(getPresentation(v0));
+
+							}
+						} 
+						break LOOP;
+					}
+
+				}
+				// それ以外は何もしない
+				else {
+					System.out.println("p is not ITransition or IVertex");
+				}
+			}
+
+		}
+		textList.setListData(execResults.toArray(new String[0]));
+	}
+
+	private boolean isExecutableCommand(String line){
+		// コメント行でない
 		if(line.startsWith("//") == true){
 			return false;
 		}
-		//　ラベルとIDのセパレーターがあるか
-		if(getLabelAndID(line).length != 2){
-			return false;
+		//　ラベルとIDのセパレーターがある
+		if(getCommand(line).length == 2){
+			return true;
 		}
-		return true;
+		return false;
 	}
 
-	private static final String LABELIDSEPARATOR = ":";
-	private String getLabelAndIDString(IPresentation p){
-		return (p.getLabel() + LABELIDSEPARATOR + p.getID());	
+	private static final String COMMANDSEPARATOR = ":";
+	private String getCommandString(IPresentation p){
+		return (p.getLabel() + COMMANDSEPARATOR + p.getID());	
 	}
-	private String[] getLabelAndID(String labelIDString){
-		return labelIDString
-				.split(LABELIDSEPARATOR);
+	private String[] getCommand(String commandString){
+		return commandString
+				.split(COMMANDSEPARATOR);
 	}
 
 	private String getTransitionName(ITransition t) {
@@ -416,29 +470,8 @@ IEntitySelectionListener
 		return ret;
 	}
 
-	boolean updateView = false;
-	private void updatePresentationView(IPresentation p) {
-		if(updateView == true){
-			updatePresentationViewEx(p, Color.MAGENTA);
-		}
-	}
-
-	private void updatePresentationViewEx(IPresentation p, Color c){
-		// 選択図のビュープロパティーをクリアする
-		try {
-			diagramViewManager.clearAllViewProperties(selectedDiagram);
-		} catch (InvalidUsingException e) {
-			e.printStackTrace();
-		}
-
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, c);				
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, c);				
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, c);
-	}
-	
-	
 	private boolean showPresentationVertexs = true;
-	private void updatePresentationViewEx(List<IPresentation> ps, int index) {
+	private void updatePresentationView(List<IPresentation> ps, int index) {
 		IPresentation p = ps.get(index);
 
 		// 選択図のビュープロパティーをクリアする
@@ -449,24 +482,33 @@ IEntitySelectionListener
 		}
 
 		// 対象のIPresentationを目立たせる
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.MAGENTA);				
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.MAGENTA);				
-		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.MAGENTA);
+		setPresentationView(p, Color.MAGENTA);
 
 
-		// 状態の入れ子を表示する
+		// 状態の親やイベント遷移前の状態を目立たせる
 		if(showPresentationVertexs == true){
+			// 状態だったら、親を目立たせる
 			if(p.getModel() instanceof IVertex){
 				IVertex v = (IVertex)p.getModel();
 				IPresentation pp = null;
 				while((v = (IVertex)v.getContainer()) != null){
 					pp = getPresentation(v);
-					diagramViewManager.setViewProperty(pp, IDiagramViewManager.BACKGROUND_COLOR, Color.PINK);				
-					diagramViewManager.setViewProperty(pp, IDiagramViewManager.BORDER_COLOR, Color.PINK);				
-					diagramViewManager.setViewProperty(pp, IDiagramViewManager.LINE_COLOR, Color.PINK);
+					setPresentationView(pp, Color.PINK);
+				}
+				// 前状態が履歴状態だったら、目立たせる
+				if(index > 0){
+					pp = ps.get(index - 1);
+					if(pp.getModel() instanceof IPseudostate){
+						IPseudostate pse = (IPseudostate)pp.getModel();
+						if(pse.isShallowHistoryPseudostate() || pse.isDeepHistoryPseudostate()){
+							setPresentationView(pp, Color.GREEN);
+						}
+					}
 				}
 
-			} else if(p.getModel() instanceof ITransition){
+			}
+			// 遷移だったら、前状態を目立たせる
+			else if(p.getModel() instanceof ITransition){
 				IVertex sv = null;
 				IPresentation svp = null;
 				for(int i = index - 1; i >= 0; i--){
@@ -479,22 +521,23 @@ IEntitySelectionListener
 
 				if(sv != null){
 					svp = getPresentation(sv);
-					diagramViewManager.setViewProperty(svp, IDiagramViewManager.BACKGROUND_COLOR, Color.GREEN);				
-					diagramViewManager.setViewProperty(svp, IDiagramViewManager.BORDER_COLOR, Color.GREEN);				
-					diagramViewManager.setViewProperty(svp, IDiagramViewManager.LINE_COLOR, Color.GREEN);
+					setPresentationView(svp, Color.GREEN);
 
 					while((sv = (IVertex)sv.getContainer()) != null){
 						svp = getPresentation(sv);
-						diagramViewManager.setViewProperty(svp, IDiagramViewManager.BACKGROUND_COLOR, new Color(200,255,200));				
-						diagramViewManager.setViewProperty(svp, IDiagramViewManager.BORDER_COLOR, new Color(200,255,200));				
-						diagramViewManager.setViewProperty(svp, IDiagramViewManager.LINE_COLOR, new Color(200,250,200));
+						setPresentationView(svp, new Color(200,255,200));
 					}
 				}
 			}
 		}
 	}
 
-
+	private void setPresentationView(IPresentation p, Color c){
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, c);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, c);				
+		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, c);
+	}
+	
 	private boolean isNullTransition(ITransition t){
 		return (t.getGuard().equals("") && t.getEvent().equals(""));
 	}
@@ -531,7 +574,6 @@ IEntitySelectionListener
 								System.out.println(getInitialPseudoStateName(v));
 								execResults.add(getInitialPseudoStateName(v));
 								execPresentations.add(getPresentation(v));
-								updatePresentationView(getPresentation(v));
 							}
 
 							break LOOP;
@@ -550,13 +592,11 @@ IEntitySelectionListener
 					System.out.println(getTransitionName(nvt));
 					execResults.add(getTransitionName(nvt));
 					execPresentations.add(getPresentation(nvt));
-					updatePresentationView(getPresentation(nvt));				
 
 					v = nvt.getTarget();
 					System.out.println(getVertexName(v));
 					execResults.add(getVertexName(v));
 					execPresentations.add(getPresentation(v));
-					updatePresentationView(getPresentation(v));				
 
 					if(v instanceof IPseudostate){
 						IPseudostate pse = (IPseudostate)v;
@@ -571,7 +611,6 @@ IEntitySelectionListener
 									System.out.println(getVertexName(v));
 									execResults.add(getVertexName(v));
 									execPresentations.add(getPresentation(v));
-									updatePresentationView(getPresentation(v));				
 								}
 							} else if(pse.isDeepHistoryPseudostate()){
 								System.out.println(pse.getName() + " is DeepHistoryPseudoState");
@@ -582,7 +621,6 @@ IEntitySelectionListener
 									System.out.println(getVertexName(v));
 									execResults.add(getVertexName(v));
 									execPresentations.add(getPresentation(v));
-									updatePresentationView(getPresentation(v));				
 								}
 							}
 						}
@@ -669,9 +707,9 @@ IEntitySelectionListener
 		for(IPresentation p : selectedPresentations){
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.RED);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.RED);				
-			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.RED);				
+			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.RED);		
+			System.out.println("setViewProperties " + p);
 		}
-		System.out.println("setViewProperties");
 	}
 
 	// IPluginExtraTabView
@@ -694,9 +732,11 @@ IEntitySelectionListener
 		return title;
 	}
 
+	@Override
 	public void activated() {
 	}
 
+	@Override
 	public void deactivated() {
 	}
 }
