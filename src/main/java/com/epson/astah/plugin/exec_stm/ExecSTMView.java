@@ -115,7 +115,7 @@ IEntitySelectionListener
 	}
 
 	private void initCommandPane(){
-		ommandTextArea.setText(VIEW_BUNDLE.getString("Edit.text") + "\n");
+		commandTextArea.setText(VIEW_BUNDLE.getString("Edit.text") + "\n");
 	}
 
 	private void initResultPane() {
@@ -131,12 +131,12 @@ IEntitySelectionListener
 	}
 
 	// panes
-	JTextArea ommandTextArea = null;
+	JTextArea commandTextArea = null;
 	private Container createTextPane() {
 		JScrollPane scrollPane = null;
 
-		ommandTextArea = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
-		scrollPane = new JScrollPane(ommandTextArea);
+		commandTextArea = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
+		scrollPane = new JScrollPane(commandTextArea);
 		return scrollPane;
 	}
 
@@ -156,7 +156,7 @@ IEntitySelectionListener
 				if(execPresentations.isEmpty()){
 					return;
 				}
-				
+
 				int index = resultList.getSelectedIndex();
 				updatePresentationView(execPresentations, index);
 			}
@@ -205,18 +205,20 @@ IEntitySelectionListener
 			public void actionPerformed(ActionEvent e) {
 				if(selectedPresentations != null){
 					for(IPresentation p: selectedPresentations){
-						int cpos = ommandTextArea.getCaretPosition();
-						String stmCommandString = ommandTextArea.getText();
+						int cpos = commandTextArea.getCaretPosition();
+						String stmCommandString = commandTextArea.getText();
 						String beforecpos = stmCommandString.substring(0, cpos);
 						String aftercpos = stmCommandString.substring(cpos);
-						String insertString = "";
+						String insertString = null;
 						if(p.getModel() instanceof IComment){
 							IComment c = (IComment)p.getModel();
 							insertString = c.getBody() + "\n";					
-						} else {
+						} else if(p.getModel() instanceof ITransition || p.getModel() instanceof IVertex){
 							insertString = getCommandString(p) + "\n";
 						}
-						ommandTextArea.setText(beforecpos + insertString + aftercpos);					
+						if(insertString != null){
+							commandTextArea.setText(beforecpos + insertString + aftercpos);
+						}
 					}
 				}
 			}
@@ -257,7 +259,7 @@ IEntitySelectionListener
 					for(IPresentation p: selectedDiagram.getPresentations()){
 						if(p.getModel() instanceof IComment){
 							IComment c = (IComment)p.getModel();
-							ommandTextArea.setText(c.getBody());					
+							commandTextArea.setText(c.getBody());					
 
 							prepareCommands();
 							if(prepareView()== false){
@@ -413,7 +415,7 @@ IEntitySelectionListener
 
 	private void prepareCommands() {
 		// コマンド領域から文字列を取得し、行で分割する
-		commandStrings = ommandTextArea
+		commandStrings = commandTextArea
 				.getText()
 				.split("\n");
 	}
@@ -457,6 +459,7 @@ IEntitySelectionListener
 		String id = command[1];
 		System.out.println("command label:id=" + label + ":" + id);
 
+		boolean isCommandExecuted = false;
 		LOOP: for(IPresentation p : diagramPresentations){
 			if(p.getLabel().equals(label)){
 				System.out.println("p:" + p.getLabel());
@@ -475,6 +478,7 @@ IEntitySelectionListener
 
 							nowVertex.add(v);
 
+							isCommandExecuted  = true;							
 						} else {
 							continue LOOP;
 						}
@@ -497,6 +501,8 @@ IEntitySelectionListener
 
 								goNextVertex(v, execResults, p, execPresentations);
 
+								isCommandExecuted  = true;
+
 								break LOOP;
 							}
 						}
@@ -516,6 +522,7 @@ IEntitySelectionListener
 
 							goNextVertex(v, execResults, p, execPresentations);
 
+							isCommandExecuted  = true;
 						} 
 						// 現在の状態がある場合には、一致結果を表示（IS_IN評価）
 						else {
@@ -545,6 +552,8 @@ IEntitySelectionListener
 								execPresentations.add(getPresentation(v0));
 
 							}
+
+							isCommandExecuted  = true;
 						} 
 						break LOOP;
 					}
@@ -556,7 +565,16 @@ IEntitySelectionListener
 				}
 			}
 
+		} // LOOP
+		
+		// 遷移を記録（状態遷移なし）
+		if(isCommandExecuted == false){
+			System.out.println(getUncaughtTransition(label));
+			execResults.add(getUncaughtTransition(label));
+			execPresentations.add(getPresentation(nowVertex.get(0)));
 		}
+		
+		// 結果を表示
 		resultList.setListData(execResults.toArray(new String[0]));
 	}
 
@@ -588,7 +606,11 @@ IEntitySelectionListener
 		String event = t.getEvent();
 		String estr = event.equals("") ? "null" : event;
 
-		return  "-" + gstr + "-> " + estr;
+		return  "    " + "-" + gstr + "-> " + estr;
+	}
+	
+	private String getUncaughtTransition(String label){
+		return ("    " + "xxxx " + label);
 	}
 
 	// stm view functions
