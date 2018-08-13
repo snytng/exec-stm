@@ -3,7 +3,7 @@ Bundle-Description: %bundle.description
 Bundle-SymbolicName: com.epson.astah.plugin.exec_stm; singleton:=true
 Built-By: 0098017
 Bundle-ManifestVersion: 2
-Bnd-LastModified: 1534111543850
+Bnd-LastModified: 1534123801921
 Embed-Dependency: *;scope=compile|runtime;type=!pom
 Import-Package: com.change_vision.jude.api.inf;resolution:=optional,co
  m.change_vision.jude.api.inf.exception;resolution:=optional,com.chang

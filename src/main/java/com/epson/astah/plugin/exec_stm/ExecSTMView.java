@@ -7,6 +7,8 @@ import java.awt.Container;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ItemEvent;
+import java.awt.event.ItemListener;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -102,23 +105,23 @@ IEntitySelectionListener
 		add(centerPanel, BorderLayout.CENTER);
 
 		// 内容の初期化
-		initAllPanes(); 
+		initExecuteDatabase();
+		initAllPane(); 
 	}
 
-	private void initAllPanes(){
-		initEditPane();
+	private void initAllPane(){
+		initCommandPane();
 		initResultPane();
 	}
 
-	private void initEditPane(){
-		stmCommand.setText(VIEW_BUNDLE.getString("Edit.text") + "\n");
+	private void initCommandPane(){
+		ommandTextArea.setText(VIEW_BUNDLE.getString("Edit.text") + "\n");
 	}
 
 	private void initResultPane() {
-		initExecuteDatabase();
-
-		textList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")  + "\n"});
+		resultList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")  + "\n"});
 		execLabel.setText(getExecuteResult());
+		ngButton.setText(getNGResult());
 
 	}
 
@@ -128,21 +131,21 @@ IEntitySelectionListener
 	}
 
 	// panes
-	JTextArea stmCommand = null;
+	JTextArea ommandTextArea = null;
 	private Container createTextPane() {
 		JScrollPane scrollPane = null;
 
-		stmCommand = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
-		scrollPane = new JScrollPane(stmCommand);
+		ommandTextArea = new JTextArea(VIEW_BUNDLE.getString("Edit.text"));
+		scrollPane = new JScrollPane(ommandTextArea);
 		return scrollPane;
 	}
 
-	static JList<String> textList = null;
+	static JList<String> resultList = null;
 	private Container createLabelPane() {
 		JScrollPane scrollPane = null;
 
-		textList = new JList<String>(new String[]{VIEW_BUNDLE.getString("Result.text")});
-		textList.addListSelectionListener(new ListSelectionListener() {
+		resultList = new JList<String>(new String[]{VIEW_BUNDLE.getString("Result.text")});
+		resultList.addListSelectionListener(new ListSelectionListener() {
 
 			@Override
 			public void valueChanged(ListSelectionEvent e) {
@@ -150,20 +153,27 @@ IEntitySelectionListener
 					return;
 				}
 
-				int index = textList.getSelectedIndex();
+				if(execPresentations.isEmpty()){
+					return;
+				}
+				
+				int index = resultList.getSelectedIndex();
 				updatePresentationView(execPresentations, index);
 			}
 		});
 
-		scrollPane = new JScrollPane(textList);
+		scrollPane = new JScrollPane(resultList);
 		return scrollPane;
 	}
 
 	// buttons
 	JButton addButton = null;
 	JButton execButton = null;
+	JButton execAllButton = null;
 	JButton clearButton = null;
 	JButton clearExecButton = null;
+	JButton ngButton = null;
+	JCheckBox detailMenu = null;
 
 	// labels
 	JLabel execLabel = null;
@@ -175,15 +185,19 @@ IEntitySelectionListener
 
 	// exec database
 	String[] commandStrings = null;
-	int commandStringsIndex = 0;
 	IPresentation[] diagramPresentations = null;
+	int ngButtonIndex = 0;
 
 	// results database
 	List<String> execResults = new ArrayList<String>();
 	List<IPresentation> execPresentations = new ArrayList<IPresentation>();
 
 	private Container createOperationPane() {
-		JPanel buttonPanel = new JPanel();
+		JPanel operationPanel = new JPanel();
+		operationPanel.setLayout(new BorderLayout());
+
+		JPanel basicPanel = new JPanel();
+		JPanel optionPanel = new JPanel();
 
 		addButton = new JButton(VIEW_BUNDLE.getString("AddButton.name"));
 		addButton.addActionListener(new ActionListener() {
@@ -191,8 +205,8 @@ IEntitySelectionListener
 			public void actionPerformed(ActionEvent e) {
 				if(selectedPresentations != null){
 					for(IPresentation p: selectedPresentations){
-						int cpos = stmCommand.getCaretPosition();
-						String stmCommandString = stmCommand.getText();
+						int cpos = ommandTextArea.getCaretPosition();
+						String stmCommandString = ommandTextArea.getText();
 						String beforecpos = stmCommandString.substring(0, cpos);
 						String aftercpos = stmCommandString.substring(cpos);
 						String insertString = "";
@@ -202,7 +216,7 @@ IEntitySelectionListener
 						} else {
 							insertString = getCommandString(p) + "\n";
 						}
-						stmCommand.setText(beforecpos + insertString + aftercpos);					
+						ommandTextArea.setText(beforecpos + insertString + aftercpos);					
 					}
 				}
 			}
@@ -212,28 +226,69 @@ IEntitySelectionListener
 		execButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				prepareExecuteCommands();
+				initExecuteDatabase();
+				initResultPane();
 
-				if(prepareExecuteView()== false){
+				prepareCommands();
+
+				if(prepareView()== false){
 					return;
 				}
-
-				initExecuteDatabase();
 
 				for(String commandString : commandStrings){
 					executeCommand(commandString);
 				}
 
 				execLabel.setText(getExecuteResult());
+				ngButton.setText(getNGResult());
+
 			}
 
+		});
+
+		execAllButton = new JButton(VIEW_BUNDLE.getString("ExecAllButton.name"));
+		execAllButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				initExecuteResultsDatabase();
+				initResultPane();
+
+				try {
+					for(IPresentation p: selectedDiagram.getPresentations()){
+						if(p.getModel() instanceof IComment){
+							IComment c = (IComment)p.getModel();
+							ommandTextArea.setText(c.getBody());					
+
+							prepareCommands();
+							if(prepareView()== false){
+								continue;
+							}
+
+							initExecuteSTMDatabase();
+
+							for(String commandString : commandStrings){
+								executeCommand(commandString);
+							}
+
+							execLabel.setText(getExecuteResult());
+							ngButton.setText(getNGResult());
+
+						}
+					}
+				} catch (InvalidUsingException e1) {
+					e1.printStackTrace();
+				}
+
+				initCommandPane();
+			}
 		});
 
 		clearButton = new JButton(VIEW_BUNDLE.getString("ClearButton.name"));
 		clearButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				initAllPanes();
+				initExecuteDatabase();
+				initAllPane();
 			}
 		});
 
@@ -241,6 +296,7 @@ IEntitySelectionListener
 		clearExecButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				initExecuteDatabase();
 				initResultPane();
 			}
 		});
@@ -248,44 +304,121 @@ IEntitySelectionListener
 		execLabel = new JLabel();
 		execLabel.setText(getExecuteResult());
 
-		buttonPanel.add(addButton);
-		buttonPanel.add(new JPanel());
-		buttonPanel.add(execButton);
-		buttonPanel.add(execLabel);
-		buttonPanel.add(new JPanel());
-		buttonPanel.add(clearExecButton);
-		buttonPanel.add(clearButton);
 
-		return buttonPanel;
+		ngButton = new JButton();
+		ngButton.setText(getNGResult());
+		ngButton.addActionListener(new ActionListener() {
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				List<Integer> ngList = getNGResultList();
+				if(ngList.isEmpty()){
+					return;
+				}
+
+				if(ngButtonIndex >= ngList.size()){
+					ngButtonIndex = 0;
+				}
+
+				int index = ngList.get(ngButtonIndex).intValue();
+				resultList.setSelectedIndex(index);
+				resultList.ensureIndexIsVisible(index);
+
+				ngButtonIndex++;
+
+			}
+		});
+
+
+
+		detailMenu = new JCheckBox(VIEW_BUNDLE.getString("DetailMenu.name"));
+		detailMenu.setSelected(false);
+		detailMenu.addItemListener(new ItemListener() {
+
+			@Override
+			public void itemStateChanged(ItemEvent e) {
+				setDetailMenu(detailMenu.isSelected());
+			}
+		});
+
+		// basic panel
+		basicPanel.add(addButton);
+		basicPanel.add(new JPanel());
+		basicPanel.add(execButton);
+		basicPanel.add(new JPanel());
+		basicPanel.add(clearButton);
+
+		// option panel
+		optionPanel.add(new JPanel());
+		optionPanel.add(clearExecButton);
+		optionPanel.add(execAllButton);
+		optionPanel.add(new JPanel());
+		optionPanel.add(execLabel);
+		optionPanel.add(ngButton);
+
+		// option panel visible setting
+		setDetailMenu(detailMenu.isSelected());
+
+		// operation panel
+		operationPanel.add(basicPanel, BorderLayout.LINE_START);
+		operationPanel.add(optionPanel, BorderLayout.CENTER);
+		operationPanel.add(detailMenu, BorderLayout.LINE_END);
+
+		return operationPanel;
+	}
+
+	// menu functions
+	private void setDetailMenu(boolean b){
+		clearExecButton.setVisible(b);
+		execAllButton.setVisible(b);
+		execLabel.setVisible(b);
+		ngButton.setVisible(b);
 	}
 
 	// exec STM functions
 	private String getExecuteResult(){
-		if(execResults.size() == 0){
-			return "OK:-/NG:-";
-		}
-
-		int ok = 0;
-		int ng = 0;
-		for(String result : execResults){
-			if(result.contains("<=== OK")){
-				ok++;
+		String okString = "-";
+		if(execResults.size() != 0){
+			int ok = 0;
+			for(String result : execResults){
+				if(result.contains("<=== OK")){
+					ok++;
+				}
 			}
-			if(result.contains("<=== NG")){
-				ng++;
-			}
+			okString = Integer.toString(ok);
 		}
-		return "OK:" + ok + "/" + "NG:" + ng;
+		return "OK:" + okString;
 	}
 
-	private void prepareExecuteCommands() {
+	private String getNGResult(){
+		String ngString = "-";
+		if(execResults.size() != 0){
+			ngString = Integer.toString(getNGResultList().size());
+		}
+		return (VIEW_BUNDLE.getString("NGButton.name") + ":" + ngString);
+	}
+
+	private List<Integer> getNGResultList(){
+		List<Integer> ngList = new ArrayList<Integer>();
+		for(int i = 0; i < execResults.size(); i++){
+			String result = execResults.get(i);
+			if(result.contains("<=== NG")){
+				ngList.add(i);
+				System.out.println("NG Result=" + result + ":" + i);
+			}
+		}
+		return ngList;
+
+	}
+
+	private void prepareCommands() {
 		// コマンド領域から文字列を取得し、行で分割する
-		commandStrings = stmCommand
+		commandStrings = ommandTextArea
 				.getText()
 				.split("\n");
 	}
 
-	private boolean prepareExecuteView(){
+	private boolean prepareView(){
 		// 選択している状態マシン図の要素を取得
 		diagramPresentations = null;
 		try{
@@ -297,16 +430,22 @@ IEntitySelectionListener
 	}
 
 	private void initExecuteDatabase(){
+		initExecuteSTMDatabase();
+		initExecuteResultsDatabase();
+	}
+
+	private void initExecuteSTMDatabase() {
 		// 状態遷移実行のためのデータをリセット
 		nowVertex = new ArrayList<IVertex>();
 		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
 		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+	}
 
+	private void initExecuteResultsDatabase() {
 		// 結果表示のデータをリセット
 		execResults = new ArrayList<String>();
 		execPresentations = new ArrayList<IPresentation>();
 	}
-
 
 	private void executeCommand(String commandString) {
 		if(isExecutableCommand(commandString) == false){
@@ -327,7 +466,7 @@ IEntitySelectionListener
 					ITransition t = (ITransition)p.getModel();
 
 					// 最初に遷移が指定されていたら、遷移元状態を現在の状態に設定する
-					if(nowVertex.size() == 0){
+					if(nowVertex.isEmpty()){
 						if(p.getID().equals(id)){
 							IVertex v = t.getSource();
 							System.out.println(getVertexName(v));
@@ -370,7 +509,7 @@ IEntitySelectionListener
 					if(p.getID().equals(id)){
 
 						// 現在の状態がなければ、開始点にする
-						if(nowVertex.size() == 0){
+						if(nowVertex.isEmpty()){
 							System.out.println(getVertexName(v));
 							execResults.add(getVertexName(v));
 							execPresentations.add(getPresentation(v));
@@ -418,7 +557,7 @@ IEntitySelectionListener
 			}
 
 		}
-		textList.setListData(execResults.toArray(new String[0]));
+		resultList.setListData(execResults.toArray(new String[0]));
 	}
 
 	private boolean isExecutableCommand(String line){
@@ -537,7 +676,7 @@ IEntitySelectionListener
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, c);				
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, c);
 	}
-	
+
 	private boolean isNullTransition(ITransition t){
 		return (t.getGuard().equals("") && t.getEvent().equals(""));
 	}
@@ -604,7 +743,7 @@ IEntitySelectionListener
 						if(cv != null){
 							if(pse.isShallowHistoryPseudostate()){
 								System.out.println(pse.getName() + " is ShallowHistoryPseudoState");
-								if(shallowHistoryPseudostateMap.isEmpty() == true){
+								if(shallowHistoryPseudostateMap.isEmpty()){
 									shallowHistoryPseudostateMap.put(cv, pse);
 								} else {
 									v = shallowHistoryPseudostateMap.get(cv);
@@ -614,7 +753,7 @@ IEntitySelectionListener
 								}
 							} else if(pse.isDeepHistoryPseudostate()){
 								System.out.println(pse.getName() + " is DeepHistoryPseudoState");
-								if(deepHistoryPseudostateMap.isEmpty() == true){
+								if(deepHistoryPseudostateMap.isEmpty()){
 									deepHistoryPseudostateMap.put(cv, pse);
 								} else {
 									v = deepHistoryPseudostateMap.get(cv);
