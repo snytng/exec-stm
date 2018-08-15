@@ -30,6 +30,7 @@ import com.change_vision.jude.api.inf.AstahAPI;
 import com.change_vision.jude.api.inf.exception.InvalidUsingException;
 import com.change_vision.jude.api.inf.model.IComment;
 import com.change_vision.jude.api.inf.model.IDiagram;
+import com.change_vision.jude.api.inf.model.IFinalState;
 import com.change_vision.jude.api.inf.model.INamedElement;
 import com.change_vision.jude.api.inf.model.IPseudostate;
 import com.change_vision.jude.api.inf.model.IState;
@@ -768,67 +769,101 @@ IEntitySelectionListener
 	}
 
 	private boolean showInitialPseudoState = false;
+	private boolean showFinalState = false;
 	private static final int GO_NEXT_VERTEX_LIMIT = 100;
 	private void goNextVertex(IVertex v, List<String> execResults, IPresentation p, List<IPresentation> execPresentations) {
 		// 状態に入ったら、開始疑似状態、履歴状態、null遷移で進めるところまで進む
 		// 同じ状態を繰り返したら終了。
 		IVertex previousVertex = null;
-		
+
 		// あるいは無限ループを防止するために上限100回で終了。
 		for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
 			System.out.println("goNextVertex:" + i + ",v=" + v.getName());
-			
+
 			previousVertex = v;
-			
-			// 通常の状態だったら、
-			if(v instanceof IState){
-				IState s = (IState)v;
-				System.out.println(s.getName() + " is IState");
 
-				IVertex[] svs = s.getSubvertexes();
+			// 終了状態だったら、
+			if(v instanceof IFinalState){
+				IFinalState fs = (IFinalState)v;
+				IVertex cv = (IState)fs.getContainer();
 
-				// 履歴疑似状態を含むときに履歴データベースに追加
-				for(IVertex sv : svs){
-					if(sv instanceof IPseudostate){
-						IPseudostate pse = (IPseudostate)sv;
-						if(pse.isShallowHistoryPseudostate()){
-							System.out.println(s.getName() + " has ShallowHistoryPseudoState");
-							if(shallowHistoryPseudostateMap.containsKey(s) == false){
-								shallowHistoryPseudostateMap.put(s, null);
+				if(cv != null){
+					// null遷移
+					ITransition[] cvts = cv.getOutgoings();
+					System.out.println("cvts size=" + cvts.length);
+
+					for(ITransition cvt : cvts){
+						if(isNullTransition(cvt)){
+							if(showFinalState == true){
+								System.out.println(getVertexName(cv));
+								execResults.add(getVertexName(cv));
+								execPresentations.add(getPresentation(cv));
 							}
-						} else if(pse.isDeepHistoryPseudostate()){
-							System.out.println(s.getName() + " has DeepHistoryPseudoState");
-							if(deepHistoryPseudostateMap.containsKey(s) == false){
-								deepHistoryPseudostateMap.put(s, null);
-							}
-						}
-					}
-				}
 
-				//開始疑似状態へ進む
-				for(IVertex sv : svs){
-					System.out.println(s.getName() + " has " + sv.getName());
-					if(sv instanceof IPseudostate){
-						IPseudostate pse = (IPseudostate)sv;
-						System.out.println(pse.getName() + " is IPseudoState");
+							System.out.println(getTransitionName(cvt));
+							execResults.add(getTransitionName(cvt));
+							execPresentations.add(getPresentation(cvt));
 
-						if(pse.isInitialPseudostate() == true){
-							System.out.println(pse.getName() + " is InitialPseudoState");
-							v = pse;
-
-							if(showInitialPseudoState == true){
-								System.out.println(getInitialPseudoStateName(v));
-								execResults.add(getInitialPseudoStateName(v));
-								execPresentations.add(getPresentation(v));
-							}
+							v = cvt.getTarget();
+							System.out.println(getVertexName(v));
+							execResults.add(getVertexName(v));
+							execPresentations.add(getPresentation(v));
 
 							break;
-
 						}
 					}
 				}
 
-			}
+			} else 
+				// 通常の状態だったら、
+				if(v instanceof IState){
+					IState s = (IState)v;
+					System.out.println(s.getName() + " is IState");
+
+					IVertex[] svs = s.getSubvertexes();
+
+					// 履歴疑似状態を含むときに履歴データベースに追加
+					for(IVertex sv : svs){
+						if(sv instanceof IPseudostate){
+							IPseudostate pse = (IPseudostate)sv;
+							if(pse.isShallowHistoryPseudostate()){
+								System.out.println(s.getName() + " has ShallowHistoryPseudoState");
+								if(shallowHistoryPseudostateMap.containsKey(s) == false){
+									shallowHistoryPseudostateMap.put(s, null);
+								}
+							} else if(pse.isDeepHistoryPseudostate()){
+								System.out.println(s.getName() + " has DeepHistoryPseudoState");
+								if(deepHistoryPseudostateMap.containsKey(s) == false){
+									deepHistoryPseudostateMap.put(s, null);
+								}
+							}
+						}
+					}
+
+					//開始疑似状態へ進む
+					for(IVertex sv : svs){
+						System.out.println(s.getName() + " has " + sv.getName());
+						if(sv instanceof IPseudostate){
+							IPseudostate pse = (IPseudostate)sv;
+							System.out.println(pse.getName() + " is IPseudoState");
+
+							if(pse.isInitialPseudostate() == true){
+								System.out.println(pse.getName() + " is InitialPseudoState");
+								v = pse;
+
+								if(showInitialPseudoState == true){
+									System.out.println(getInitialPseudoStateName(v));
+									execResults.add(getInitialPseudoStateName(v));
+									execPresentations.add(getPresentation(v));
+								}
+
+								break;
+
+							}
+						}
+					}
+
+				}
 
 			// 履歴へ遷移
 			if(v instanceof IPseudostate){
