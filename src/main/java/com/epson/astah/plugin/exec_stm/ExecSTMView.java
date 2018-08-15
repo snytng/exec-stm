@@ -121,8 +121,9 @@ IEntitySelectionListener
 
 	private void initResultPane() {
 		resultList.setListData(new String[]{VIEW_BUNDLE.getString("Result.text")  + "\n"});
-		execLabel.setText(getExecuteResult());
-		ngButton.setText(getNGResult());
+		execLabel.setText(getOKResult(execResults));
+		ngResults = execResults;
+		ngButton.setText(getNGResult(ngResults));
 	}
 
 	private void addDiagramListeners(){
@@ -152,13 +153,18 @@ IEntitySelectionListener
 				if (e.getValueIsAdjusting()) {
 					return;
 				}
+				
+				// カバレッジのときには何もしない
+				if(resultPresentations == coveragePresentations){
+					return;
+				}
 
-				if(execPresentations.isEmpty()){
+				if(resultPresentations.isEmpty()){
 					return;
 				}
 
 				int index = resultList.getSelectedIndex();
-				updatePresentationView(execPresentations, index);
+				updatePresentationView(resultPresentations, index);
 			}
 		});
 
@@ -177,6 +183,7 @@ IEntitySelectionListener
 	JButton execAllButton = null;
 	JLabel execLabel = null;
 	JButton ngButton = null;
+	JButton coverageButton = null;
 	// option command 
 	JCheckBox detailMenu = null;
 
@@ -193,6 +200,11 @@ IEntitySelectionListener
 	// results database
 	List<String> execResults = new ArrayList<String>();
 	List<IPresentation> execPresentations = new ArrayList<IPresentation>();
+	List<String> coverageResults = new ArrayList<String>();
+	List<IPresentation> coveragePresentations = new ArrayList<IPresentation>();
+
+	List<String> ngResults = execResults;
+	List<IPresentation> resultPresentations = execPresentations;
 
 	private Container createOperationPane() {
 		JPanel operationPanel = new JPanel();
@@ -265,16 +277,17 @@ IEntitySelectionListener
 		});
 
 		execLabel = new JLabel();
-		execLabel.setText(getExecuteResult());
+		execLabel.setText(getOKResult(execResults));
 
 
 		ngButton = new JButton();
-		ngButton.setText(getNGResult());
+		ngResults = execResults;
+		ngButton.setText(getNGResult(ngResults));
 		ngButton.addActionListener(new ActionListener() {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				List<Integer> ngList = getNGResultList();
+				List<Integer> ngList = getNGResultList(ngResults);
 				if(ngList.isEmpty()){
 					return;
 				}
@@ -288,6 +301,46 @@ IEntitySelectionListener
 				resultList.ensureIndexIsVisible(index);
 				resultList.grabFocus();
 				ngButtonIndex++;
+			}
+		});
+
+		coverageButton = new JButton(VIEW_BUNDLE.getString("CoverageButton.name"));
+		coverageButton.addActionListener(new ActionListener() {
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				showInitialPseudoState = true;
+				showFinalState = true;
+				execAction();
+				showInitialPseudoState = false;
+				showFinalState = false;
+
+				// 結果を表示
+				clearAllViewProperties();	
+				coverageResults = new ArrayList<String>();
+				coveragePresentations = new ArrayList<IPresentation>();
+				try {
+					for(IPresentation p: selectedDiagram.getPresentations()){
+						if(p.getModel() instanceof IVertex || p.getModel() instanceof ITransition){
+							String coverageString = execPresentations.contains(p) ? "<=== OK" : "<=== NG"; 
+							coverageResults.add(coverageString + " " + p.getLabel());
+							coveragePresentations.add(p);
+							if(execPresentations.contains(p)){
+								setPresentationView(p, Color.GREEN);								
+							} else {
+								setPresentationView(p, Color.MAGENTA);
+							}
+						}
+					}
+				} catch (InvalidUsingException e1) {
+					e1.printStackTrace();
+				}
+				resultList.setListData(coverageResults.toArray(new String[0]));
+
+				execLabel.setText(getOKResult(coverageResults));
+				ngResults = coverageResults;
+				ngButton.setText(getNGResult(ngResults));
+				resultPresentations = coveragePresentations;
 			}
 		});
 
@@ -317,6 +370,7 @@ IEntitySelectionListener
 		optionPanel.add(new JPanel());
 		optionPanel.add(execLabel);
 		optionPanel.add(ngButton);
+		optionPanel.add(coverageButton);
 
 		// option panel visible setting
 		setDetailMenu(detailMenu.isSelected());
@@ -337,6 +391,7 @@ IEntitySelectionListener
 		execAllButton.setVisible(b);
 		execLabel.setVisible(b);
 		ngButton.setVisible(b);
+		coverageButton.setVisible(b);
 	}
 
 	// exec STM functions
@@ -375,8 +430,9 @@ IEntitySelectionListener
 			executeCommand(commandString);
 		}
 
-		execLabel.setText(getExecuteResult());
-		ngButton.setText(getNGResult());
+		execLabel.setText(getOKResult(execResults));
+		ngResults = execResults;
+		ngButton.setText(getNGResult(ngResults));
 	}
 
 	private void clearAction() {
@@ -422,16 +478,17 @@ IEntitySelectionListener
 			executeCommand(commandString);
 		}
 
-		execLabel.setText(getExecuteResult());
-		ngButton.setText(getNGResult());
+		execLabel.setText(getOKResult(execResults));
+		ngResults = execResults;
+		ngButton.setText(getNGResult(ngResults));
 	}
 
 
-	private String getExecuteResult(){
+	private String getOKResult(List<String> results){
 		String okString = "-";
-		if(execResults.size() != 0){
+		if(results.size() != 0){
 			int ok = 0;
-			for(String result : execResults){
+			for(String result : results){
 				if(result.contains("<=== OK")){
 					ok++;
 				}
@@ -441,18 +498,18 @@ IEntitySelectionListener
 		return "OK:" + okString;
 	}
 
-	private String getNGResult(){
+	private String getNGResult(List<String> results){
 		String ngString = "-";
-		if(execResults.size() != 0){
-			ngString = Integer.toString(getNGResultList().size());
+		if(results.size() != 0){
+			ngString = Integer.toString(getNGResultList(results).size());
 		}
 		return (VIEW_BUNDLE.getString("NGButton.name") + ":" + ngString);
 	}
 
-	private List<Integer> getNGResultList(){
+	private List<Integer> getNGResultList(List<String> results){
 		List<Integer> ngList = new ArrayList<Integer>();
-		for(int i = 0; i < execResults.size(); i++){
-			String result = execResults.get(i);
+		for(int i = 0; i < results.size(); i++){
+			String result = results.get(i);
 			if(result.contains("<=== NG")){
 				ngList.add(i);
 				System.out.println("NG Result=" + result + ":" + i);
@@ -496,6 +553,9 @@ IEntitySelectionListener
 		// 結果表示のデータをリセット
 		execResults = new ArrayList<String>();
 		execPresentations = new ArrayList<IPresentation>();
+
+		ngResults = execResults;
+		resultPresentations = execPresentations;
 	}
 
 	private static final String COMMAND_EXEC_SEPARATOR = "##########:##########";
@@ -750,6 +810,15 @@ IEntitySelectionListener
 		}
 	}
 
+	private void clearAllViewProperties(){
+		// 選択図のビュープロパティーをクリアする
+		try {
+			diagramViewManager.clearAllViewProperties(selectedDiagram);
+		} catch (InvalidUsingException e) {
+			e.printStackTrace();
+		}
+	}
+
 	private void setPresentationView(IPresentation p, Color c){
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, c);				
 		diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, c);				
@@ -777,7 +846,7 @@ IEntitySelectionListener
 		IVertex previousVertex = null;
 
 		// あるいは無限ループを防止するために上限100回で終了。
-		for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
+		LOOP: for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
 			System.out.println("goNextVertex:" + i + ",v=" + v.getName());
 
 			previousVertex = v;
@@ -809,7 +878,7 @@ IEntitySelectionListener
 							execResults.add(getVertexName(v));
 							execPresentations.add(getPresentation(v));
 
-							break;
+							continue LOOP;
 						}
 					}
 				}
