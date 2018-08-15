@@ -516,7 +516,7 @@ IEntitySelectionListener
 		boolean isCommandExecuted = false;
 		LOOP: for(IPresentation p : diagramPresentations){
 			if(p.getLabel().equals(label)){
-				System.out.println("p:" + p.getLabel());
+				System.out.println("The diagram has " + p.getLabel());
 
 				//　もし遷移だったら、
 				if(p.getModel() instanceof ITransition){
@@ -526,6 +526,7 @@ IEntitySelectionListener
 					if(nowVertex.isEmpty()){
 						if(p.getID().equals(id)){
 							IVertex v = t.getSource();
+
 							System.out.println(getVertexName(v));
 							execResults.add(getVertexName(v));
 							execPresentations.add(getPresentation(v));
@@ -549,6 +550,7 @@ IEntitySelectionListener
 								execPresentations.add(getPresentation(vt));
 
 								IVertex v = vt.getTarget();
+
 								System.out.println(getVertexName(v));
 								execResults.add(getVertexName(v));
 								execPresentations.add(getPresentation(v));
@@ -766,16 +768,45 @@ IEntitySelectionListener
 	}
 
 	private boolean showInitialPseudoState = false;
+	private static final int GO_NEXT_VERTEX_LIMIT = 100;
 	private void goNextVertex(IVertex v, List<String> execResults, IPresentation p, List<IPresentation> execPresentations) {
-		// 状態に入ったら、開始疑似状態やnull遷移で進めるところまで進む 上限100回
-		NEXT: for(int i = 0; i < 100; i++){
-			//開始疑似状態へ進む
+		// 状態に入ったら、開始疑似状態、履歴状態、null遷移で進めるところまで進む
+		// 同じ状態を繰り返したら終了。
+		IVertex previousVertex = null;
+		
+		// あるいは無限ループを防止するために上限100回で終了。
+		for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
+			System.out.println("goNextVertex:" + i + ",v=" + v.getName());
+			
+			previousVertex = v;
+			
+			// 通常の状態だったら、
 			if(v instanceof IState){
 				IState s = (IState)v;
 				System.out.println(s.getName() + " is IState");
 
 				IVertex[] svs = s.getSubvertexes();
-				LOOP: for(IVertex sv : svs){
+
+				// 履歴疑似状態を含むときに履歴データベースに追加
+				for(IVertex sv : svs){
+					if(sv instanceof IPseudostate){
+						IPseudostate pse = (IPseudostate)sv;
+						if(pse.isShallowHistoryPseudostate()){
+							System.out.println(s.getName() + " has ShallowHistoryPseudoState");
+							if(shallowHistoryPseudostateMap.containsKey(s) == false){
+								shallowHistoryPseudostateMap.put(s, null);
+							}
+						} else if(pse.isDeepHistoryPseudostate()){
+							System.out.println(s.getName() + " has DeepHistoryPseudoState");
+							if(deepHistoryPseudostateMap.containsKey(s) == false){
+								deepHistoryPseudostateMap.put(s, null);
+							}
+						}
+					}
+				}
+
+				//開始疑似状態へ進む
+				for(IVertex sv : svs){
 					System.out.println(s.getName() + " has " + sv.getName());
 					if(sv instanceof IPseudostate){
 						IPseudostate pse = (IPseudostate)sv;
@@ -791,8 +822,37 @@ IEntitySelectionListener
 								execPresentations.add(getPresentation(v));
 							}
 
-							break LOOP;
+							break;
 
+						}
+					}
+				}
+
+			}
+
+			// 履歴へ遷移
+			if(v instanceof IPseudostate){
+				IPseudostate pse = (IPseudostate)v;
+				IVertex cv = (IVertex)pse.getContainer();
+				IVertex hv = null;
+				if(cv != null){
+					if(pse.isShallowHistoryPseudostate()){
+						System.out.println(pse.getName() + " is ShallowHistoryPseudoState");
+						hv = shallowHistoryPseudostateMap.get(cv);
+						if(hv != null){
+							v = hv;
+							System.out.println(getVertexName(v));
+							execResults.add(getVertexName(v));
+							execPresentations.add(getPresentation(v));
+						}
+					} else if(pse.isDeepHistoryPseudostate()){
+						System.out.println(pse.getName() + " is DeepHistoryPseudoState");
+						hv = deepHistoryPseudostateMap.get(cv);
+						if(hv != null){
+							v = hv;
+							System.out.println(getVertexName(v));
+							execResults.add(getVertexName(v));
+							execPresentations.add(getPresentation(v));
 						}
 					}
 				}
@@ -813,61 +873,45 @@ IEntitySelectionListener
 					execResults.add(getVertexName(v));
 					execPresentations.add(getPresentation(v));
 
-					if(v instanceof IPseudostate){
-						IPseudostate pse = (IPseudostate)v;
-						IVertex cv = (IVertex)pse.getContainer();
-						if(cv != null){
-							if(pse.isShallowHistoryPseudostate()){
-								System.out.println(pse.getName() + " is ShallowHistoryPseudoState");
-								if(shallowHistoryPseudostateMap.isEmpty()){
-									shallowHistoryPseudostateMap.put(cv, pse);
-								} else {
-									v = shallowHistoryPseudostateMap.get(cv);
-									System.out.println(getVertexName(v));
-									execResults.add(getVertexName(v));
-									execPresentations.add(getPresentation(v));
-								}
-							} else if(pse.isDeepHistoryPseudostate()){
-								System.out.println(pse.getName() + " is DeepHistoryPseudoState");
-								if(deepHistoryPseudostateMap.isEmpty()){
-									deepHistoryPseudostateMap.put(cv, pse);
-								} else {
-									v = deepHistoryPseudostateMap.get(cv);
-									System.out.println(getVertexName(v));
-									execResults.add(getVertexName(v));
-									execPresentations.add(getPresentation(v));
-								}
-							}
-						}
-					}
-
-					continue NEXT;
+					break;
 				}
 			}
-			break;
-		}
 
-	// 現在の状態を更新
-	nowVertex = new ArrayList<IVertex>();
-	do{
-		nowVertex.add(v);
-		v = (IVertex)v.getContainer();
-		if(v != null){
-			System.out.println(">>[" + v.getName() + "]");
-		}
-	} while(v != null);
+			// 現在の状態を更新
+			nowVertex = new ArrayList<IVertex>();
+			IVertex vv = v;
+			do{
+				nowVertex.add(vv);
+				System.out.println(">> " + nowVertex.size() + ":" + "[" + vv.getName() + "]");
+				vv = (IVertex)vv.getContainer();
+			} while(vv != null);
 
-	// 履歴処理
-	if(nowVertex.size() > 1){
-		for(int i = 1; i < nowVertex.size(); i++){
-			IVertex cv = nowVertex.get(i);
-			if(shallowHistoryPseudostateMap.containsKey(cv)){
-				shallowHistoryPseudostateMap.put(cv, nowVertex.get(i-1));
-			} else if(deepHistoryPseudostateMap.containsKey(cv)){
-				deepHistoryPseudostateMap.put(cv, nowVertex.get(0));
+			// 履歴記録処理
+			if(nowVertex.size() > 1){
+				for(int nvi = 1; nvi < nowVertex.size(); nvi++){
+					IVertex nv = nowVertex.get(nvi);
+					if(shallowHistoryPseudostateMap.containsKey(nv) == true){
+						IVertex addv = nowVertex.get(nvi-1);
+						if(addv instanceof IState){
+							System.out.println("add shallowHistory " + nv + ":" + addv);
+							shallowHistoryPseudostateMap.put(nv, addv);
+						}
+					} else if(deepHistoryPseudostateMap.containsKey(nv) == true){
+						IVertex addv = nowVertex.get(0);
+						if(addv instanceof IState){
+							System.out.println("add deepHistory " + nv + ":" + addv);
+							deepHistoryPseudostateMap.put(nv, addv);
+						}
+					}
+				}
 			}
-		}
-	}
+
+			// 状態の変化がなければ終了
+			if(v == previousVertex){
+				break;
+			}
+
+		} // for 100 times
 
 	}
 
