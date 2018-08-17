@@ -218,6 +218,7 @@ IEntitySelectionListener
 			@Override
 			public void actionPerformed(ActionEvent e) {
 				addAction();
+				execAction();
 			}
 		});
 
@@ -558,6 +559,7 @@ IEntitySelectionListener
 		resultPresentations = execPresentations;
 	}
 
+	private boolean showLastState = true;
 	private static final String COMMAND_EXEC_SEPARATOR = "##########:##########";
 	private void executeCommand(String commandString) {
 		if(isExecutableCommand(commandString) == false){
@@ -693,6 +695,13 @@ IEntitySelectionListener
 
 		// 結果を表示
 		resultList.setListData(execResults.toArray(new String[0]));
+		
+		// 最後の状態を表示
+		if(showLastState == true){
+			int index = execResults.size()-1;
+			System.out.println("show last state:index=" + index);
+			updatePresentationView(execPresentations, index);
+		}
 	}
 
 	private boolean isExecutableCommand(String line){
@@ -966,6 +975,16 @@ IEntitySelectionListener
 			ITransition[] nvts = v.getOutgoings();
 			System.out.println("nvts size=" + nvts.length);
 
+			// 出力遷移がなければ、親状態のnull遷移を確認する
+			IVertex pv = v;
+			while(nvts.length == 0){
+				pv = (IVertex)pv.getContainer();
+				if(pv == null){
+					break;
+				}
+				nvts = pv.getOutgoings();
+			}
+			
 			for(ITransition nvt : nvts){
 				if(isNullTransition(nvt)){
 					System.out.println(getTransitionName(nvt));
@@ -1060,7 +1079,6 @@ IEntitySelectionListener
 		// 選択図のビュープロパティーをクリアする
 		try {
 			diagramViewManager.clearAllViewProperties(diagram);
-			System.out.println("clearAllViewProperties");
 		} catch (InvalidUsingException e) {
 			e.printStackTrace();
 		}
@@ -1071,7 +1089,6 @@ IEntitySelectionListener
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BACKGROUND_COLOR, Color.RED);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.BORDER_COLOR, Color.RED);				
 			diagramViewManager.setViewProperty(p, IDiagramViewManager.LINE_COLOR, Color.RED);		
-			System.out.println("setViewProperties " + p);
 		}
 	}
 
