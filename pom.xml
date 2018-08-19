@@ -269,5 +269,5 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
-	<version>0.6.1b</version>
+	<version>0.6.1c</version>
 </project>
