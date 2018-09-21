@@ -10,10 +10,8 @@ import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -106,7 +104,7 @@ IEntitySelectionListener
 		add(centerPanel, BorderLayout.CENTER);
 
 		// 内容の初期化
-		initExecuteDatabase();
+		//initExecuteDatabase();
 		initAllPane(); 
 	}
 
@@ -188,9 +186,7 @@ IEntitySelectionListener
 	JCheckBox detailMenu = null;
 
 	// vertex(state) database
-	List<IVertex> currentVerticies = null;
-	Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
-	Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
+	ExecStateMachine esm = null;
 
 	// exec database
 	String[] commandStrings = null;
@@ -437,20 +433,9 @@ IEntitySelectionListener
 		}
 		if(commandCount == 0){
 			// 選択している状態遷移の疑似開始状態に設定する
-			IStateMachineDiagram std =(IStateMachineDiagram)selectedDiagram; 
-			IVertex[] smvs = std.getStateMachine().getVertexes();
-			for(IVertex smv : smvs){
-				if(smv instanceof IPseudostate){
-					IPseudostate ps = (IPseudostate)smv;
-					if(ps.isInitialPseudostate()){
-						IPresentation p = getPresentation(ps);
-						String initCommand = getCommandString(p);
-						if(initCommand != null){
-							commandStrings = new String[]{initCommand};
-						}
-					}
-					break;
-				}
+			if(esm.hasInitialPseudoState()){
+				IPresentation p = getPresentation(esm.getInitialPseudoState());
+				commandStrings = new String[]{getCommandString(p)};
 			}
 		}
 
@@ -467,7 +452,7 @@ IEntitySelectionListener
 		initExecuteDatabase();
 		initAllPane();
 		clearAllViewProperties();
-		
+
 		checkAction();
 	}
 
@@ -482,29 +467,29 @@ IEntitySelectionListener
 		// 選択している状態遷移の疑似開始状態に設定する
 		IStateMachineDiagram std =(IStateMachineDiagram)selectedDiagram; 
 		IVertex[] smvs = std.getStateMachine().getVertexes();
-		hasInitialPseudosate(smvs, null);
+		checkInitialPseudosate(smvs, null);
 
 		// 結果を表示
 		resultList.setListData(execResults.toArray(new String[0]));
-		
+
 		execLabel.setText(getOKResult(execResults));
 		ngResults = execResults;
 		ngButton.setText(getNGResult(ngResults));
 	}
-	
-	private void hasInitialPseudosate(IVertex[] vs, IState s){
+
+	private void checkInitialPseudosate(IVertex[] vs, IState s){
 		boolean hasInitialPseudoState = false;
-		
+
 		if(vs.length == 0){
 			hasInitialPseudoState = true;
 		}
-		
+
 		for(IVertex v : vs){
 			if(v instanceof IPseudostate){
 				IPseudostate ps = (IPseudostate)v;
 				if(ps.isInitialPseudostate()){
-					System.out.println("<=== OK." + getVertexName(v));
-					execResults.add("<=== OK." + getVertexName(v));
+					System.out.println("<=== OK." + ExecStateMachine.getVertexName(v));
+					execResults.add("<=== OK." + ExecStateMachine.getVertexName(v));
 					execPresentations.add(getPresentation(ps));
 					hasInitialPseudoState = true;
 					break;
@@ -512,17 +497,24 @@ IEntitySelectionListener
 			}
 		}
 		if(hasInitialPseudoState == false){
-			System.out.println("<=== NG." + (s != null ? getVertexName(s) : "(Root)"));
-			execResults.add("<=== NG." + (s != null ? getVertexName(s) : "(Root)"));
+			System.out.println("<=== NG." + (s != null ? ExecStateMachine.getVertexName(s) : "(Root)"));
+			execResults.add("<=== NG." + (s != null ? ExecStateMachine.getVertexName(s) : "(Root)"));
 			execPresentations.add((s != null ? getPresentation(s) : null));
 		}
-		
+
 		for(IVertex v : vs){
 			if(v instanceof IState){
 				IState sv = (IState)v;
-				IVertex[] svs = sv.getSubvertexes();
-				hasInitialPseudosate(svs, sv);
-				
+				for(int i = 0; i < sv.getRegionSize(); i++){
+					IVertex[] svs;
+					try {
+						svs = sv.getSubvertexes(i);
+						checkInitialPseudosate(svs, sv);
+					} catch (InvalidUsingException e) {
+						e.printStackTrace();
+					}
+				}
+
 			}
 		}
 	}
@@ -626,15 +618,12 @@ IEntitySelectionListener
 	}
 
 	private void initExecuteDatabase(){
-		initExecuteSTMDatabase();
+		initExecuteStateMachine();
 		initExecuteResultsDatabase();
 	}
 
-	private void initExecuteSTMDatabase() {
-		// 状態遷移実行のためのデータをリセット
-		currentVerticies = new ArrayList<IVertex>();
-		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
-		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+	private void initExecuteStateMachine() {
+		esm.init();
 	}
 
 	private void initExecuteResultsDatabase() {
@@ -646,7 +635,7 @@ IEntitySelectionListener
 		resultPresentations = execPresentations;
 	}
 
-	private boolean showLastState = true;
+	private boolean updateViewOfLastState = true;
 	private void executeCommand(String commandString) {
 		if(isExecutableCommand(commandString) == false){
 			return;
@@ -658,147 +647,127 @@ IEntitySelectionListener
 		System.out.println("@@ command label:id=" + label + ":" + id);
 
 		if(isResetCommand(commandString)){
-			initExecuteSTMDatabase();
+			initExecuteStateMachine();
 			return;
 		}
 
 		IPresentation commandp = getPresentation(id);
-		System.out.println("@@ command presentation " + commandp.getID());
 
 		boolean isCommandExecuted = false;
-		boolean startsWithPseudoInitialStateOfStateMachineDiagram = true;
-		LOOP: for(IPresentation p : diagramPresentations){
-			System.out.println("@@ The diagram has " + p.getLabel());
+		boolean startsWithPseudoInitialStateOfStateMachineDiagram = false;
 
-			if(p.getModel() != null && p.getModel().equals(commandp.getModel())== false){
-				continue LOOP;
-			}
+		//　もし遷移だったら、
+		if(commandp != null && commandp.getModel() instanceof ITransition){
+			ITransition t = (ITransition)commandp.getModel();
 
-			//　もし遷移だったら、
-			if(p.getModel() instanceof ITransition){
-				ITransition t = (ITransition)p.getModel();
-				ITransition pt = (ITransition)commandp.getModel();
-
-				if(getTransitionName(t).equals(getTransitionName(pt)) == false){
-					continue LOOP;
-				}
-				System.out.println("@@ The diagram includes " + p.getLabel());
+			if(esm.hasTransiton(t) == true){
+				System.out.println("@@ The diagram has the Transition:" + commandp.getLabel());
 
 				// 最初に状態が指定されていたら、
-				if(currentVerticies.isEmpty()){
+				if(esm.isRunning() == false){
 					IVertex v = null;
 
 					// 選択している状態遷移の疑似開始状態に設定する
-					IStateMachineDiagram std =(IStateMachineDiagram)selectedDiagram; 
-					IVertex[] smvs = std.getStateMachine().getVertexes();
-					for(IVertex smv : smvs){
-						if(smv instanceof IPseudostate){
-							IPseudostate ps = (IPseudostate)smv;
-							if(ps.isInitialPseudostate()){
-								v = ps;
-							}
-							break;
-						}
+					if(esm.hasInitialPseudoState()){
+						v = esm.getInitialPseudoState();
 					}
 
 					// 遷移元状態を現在の状態に設定する
 					if(startsWithPseudoInitialStateOfStateMachineDiagram == false){
-						if(p.getID().equals(id) == false){
-							continue LOOP;
-						}
-
 						v = t.getSource();
 					}
 
-					goNextVertex(v, t);
-					isCommandExecuted  = true;							
+					if(v != null){
+						goNextVertex(v, t, 0);
+						isCommandExecuted  = true;
+					}
 				}
 
 				// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
-				for(IVertex nv : currentVerticies){
-					ITransition[] vts = nv.getOutgoings();
-					for(ITransition vt : vts){
-						if(getTransitionName(vt).equals(getTransitionName(t))){
+				
+				for(int index = 0; index < esm.currentVerticies.size(); index++){
+					
+					LOOP: for(IVertex nv : esm.getCurrentState(index)){
+						ITransition[] vts = nv.getOutgoings();
+						for(ITransition vt : vts){
+							if(ExecStateMachine.getTransitionName(vt).equals(ExecStateMachine.getTransitionName(t))){
 
-							IVertex v = vt.getTarget();
+								IVertex v = vt.getTarget();
 
-							goTransition(vt, v);
+								goTransition(vt, v, index);
 
-							goNextVertex(v, vt);
+								goNextVertex(v, vt, index);
 
-							isCommandExecuted  = true;
-							break LOOP;
+								isCommandExecuted  = true;
+								
+								break LOOP;
+							}
 						}
 					}
 				}
-
 			}
-			// もし状態だったら、
-			else if(p.getModel() instanceof IVertex){
-				IVertex v = (IVertex)p.getModel();
-				if(p.getID().equals(id) == false){
-					continue LOOP;
-				}
-				System.out.println("@@ The diagram includes " + p.getLabel());
+
+		}
+		// もし状態だったら、
+		else if(commandp != null && commandp.getModel() instanceof IVertex){
+			IVertex v = (IVertex)commandp.getModel();
+
+			if(esm.hasVertex(v) == true){
+
+				System.out.println("@@ The diagram has the Vertex:" + commandp.getLabel());
 
 				// 現在の状態がなければ、開始点にする
-				if(currentVerticies.isEmpty()){
-					goNextVertex(v, null);
-
+				if(esm.isRunning() == false){
+					goNextVertex(v, null, 0);
 					isCommandExecuted  = true;
-					break LOOP;
+
 				} 
 				// 現在の状態がある場合には、一致結果を表示（IS_IN評価）
 				else {
-					boolean b = false;
-					IVertex v0 = currentVerticies.get(0);
-					for(IVertex cv : currentVerticies){
-						if(cv == v){
-							if(cv == v0){
-								System.out.println("<=== OK. Equals " + getVertexName(v));
-								execResults.add("<=== OK. Equals " + getVertexName(v));
-								execPresentations.add(getPresentation(v0));
-							} 
-							else {
-								System.out.println("<=== OK. Subset Of " + getVertexName(v));
-								execResults.add("<=== OK. Subset Of " + getVertexName(v));
-								execPresentations.add(getPresentation(v0));
+					switch(esm.isIn(v)){
+					case EQUALS:
+						System.out.println("<=== OK. Equals " + ExecStateMachine.getVertexName(v));
+						execResults.add("<=== OK. Equals " + ExecStateMachine.getVertexName(v));
+						execPresentations.add(getPresentation(v));
+						break;
 
-							}
-							b = true;
-							break;
-						}
+					case SUBSETOF:
+						System.out.println("<=== OK. Subset Of " + ExecStateMachine.getVertexName(v));
+						execResults.add("<=== OK. Subset Of " + ExecStateMachine.getVertexName(v));
+						execPresentations.add(getPresentation(v));
+						break;
+
+					case NOTIN:
+						System.out.println("<=== NG. Not In " + ExecStateMachine.getVertexName(v));
+						execResults.add("<=== NG. Not In " + ExecStateMachine.getVertexName(v));
+						execPresentations.add(getPresentation(v));
+						break;
+
+					default:
+						System.out.println("$$ Error " + ExecStateMachine.getVertexName(v));
+						break;
 					}
-
-					if(b == false){
-						System.out.println("<=== NG. Not In " + getVertexName(v));
-						execResults.add("<=== NG. Not In " + getVertexName(v));
-						execPresentations.add(getPresentation(v0));
-					}
-
 					isCommandExecuted  = true;
-					break LOOP;
 				} 
-
 			}
-			// それ以外のモデルでは何もしない
-			else {
-				System.out.println("$$ Error: p is not ITransition or IVertex");
-			}
-		} // end LOOP: for
+		}
+		// それ以外のモデルでは何もしない
+		else {
+			System.out.println("$$ Error: p is not ITransition or IVertex");
+		}
 
 		// 遷移が実行されなかったことを記録
 		if(isCommandExecuted == false){
-			System.out.println(getUncaughtTransition(label));
-			execResults.add(getUncaughtTransition(label));
-			execPresentations.add(getPresentation(currentVerticies.get(0)));
+			System.out.println(ExecStateMachine.getUncaughtTransition(label));
+			execResults.add(ExecStateMachine.getUncaughtTransition(label));
+			execPresentations.add(getPresentation(esm.getCurrentState(0).get(0)));
 		}
 
 		// 結果を表示
 		resultList.setListData(execResults.toArray(new String[0]));
 
 		// 最後の状態を表示
-		if(showLastState == true){
+		if(updateViewOfLastState == true){
 			int index = execResults.size()-1;
 			System.out.println("show last state:index=" + index);
 			updatePresentationView(execPresentations, index);
@@ -810,14 +779,14 @@ IEntitySelectionListener
 		return command.startsWith(COMMAND_EXEC_SEPARATOR);
 	}
 
-	private void goTransition(ITransition vt, IVertex v) {
+	private void goTransition(ITransition vt, IVertex v, int index) {
 		// 遷移の記録
-		System.out.println(getTransitionName(vt));
-		execResults.add(getTransitionName(vt));
+		System.out.println(ExecStateMachine.getTransitionName(vt));
+		execResults.add(ExecStateMachine.getTransitionName(vt));
 		execPresentations.add(getPresentation(vt));
 
 		// 今までの状態から退場アクションを記録
-		saveExitActions(currentVerticies, getVerticies(v), vt); 
+		saveExitActions(esm.getCurrentState(index), esm.getVertexList(v), vt); 
 
 		// 遷移アクションを記録
 		saveTransitionAction(vt);
@@ -825,11 +794,9 @@ IEntitySelectionListener
 
 	private void saveEntryActions(final List<IVertex> from, final List<IVertex> to, ITransition t){
 		java.util.Collections.reverse(to);
-		{
-			for(IVertex tov : to){
-				if(from.contains(tov) == false){
-					saveEntryAction(tov, t);
-				}
+		for(IVertex tov : to){
+			if(from.contains(tov) == false){
+				saveEntryAction(tov, t);
 			}
 		}
 	}
@@ -842,9 +809,9 @@ IEntitySelectionListener
 		}
 	}
 
-	private boolean showInitialPseudoState = false;
+	private boolean showInitialPseudoState = true;
 	private static final int GO_NEXT_VERTEX_LIMIT = 100;
-	private void goNextVertex(IVertex v, ITransition t) {
+	private void goNextVertex(IVertex v, ITransition t, int index) {
 		// 状態に入ったら、開始疑似状態、履歴状態、null遷移で進めるところまで進む
 		// 同じ状態を繰り返したら終了。
 		IVertex previousVertex = null;
@@ -860,124 +827,81 @@ IEntitySelectionListener
 				System.out.println(v.getName() + " is IPseudoState");
 
 				// 新しい状態への入場アクションを記録
-				saveEntryActions(currentVerticies, getVerticies(v), t);
+				if(esm.isRunning() == true){
+					saveEntryActions(esm.getCurrentState(index), esm.getVertexList(v), t);
+					//saveEntryActions(esm.getCurrentTreeState(), esm.getNewTreeState(v), t);
+				}
 
 				// 状態の記録
-				System.out.println(getVertexName(v));
-				execResults.add(getVertexName(v));
+				System.out.println(ExecStateMachine.getVertexName(v));
+				execResults.add(ExecStateMachine.getVertexName(v));
 				execPresentations.add(getPresentation(v));
 
 				// 現在の状態を更新
-				currentVerticies = getVerticies(v);
+				esm.updateCurrentState(v, index);
 
 				// 履歴を記憶
-				saveHistory();			
+				esm.saveHistory();			
 
-			} else 
-				// 通常の状態だったら、
-				if(v instanceof IState){
-					IState s = (IState)v;
-					System.out.println(s.getName() + " is IState");
+			} 
+			// 通常の状態だったら、
+			else if(v instanceof IState){
+				IState s = (IState)v;
+				System.out.println(s.getName() + " is IState");
 
-					// 新しい状態への入場アクションを記録
-					saveEntryActions(currentVerticies, getVerticies(v), t);
+				// 新しい状態への入場アクションを記録
+				saveEntryActions(esm.getCurrentState(0), esm.getVertexList(v), t);
 
-					// 状態の記録
-					System.out.println(getVertexName(v));
-					execResults.add(getVertexName(v));
-					execPresentations.add(getPresentation(v));
+				// 状態の記録
+				System.out.println(ExecStateMachine.getVertexName(v));
+				execResults.add(ExecStateMachine.getVertexName(v));
+				execPresentations.add(getPresentation(v));
 
-					// 現在の状態を更新
-					currentVerticies = getVerticies(v);
+				// 現在の状態を更新
+				esm.updateCurrentState(v, index);
 
-					// 履歴を記憶
-					saveHistory();			
+				// 履歴を記憶
+				esm.saveHistory();			
 
-					IVertex[] svs = s.getSubvertexes();
+				// 状態の初期化
+				esm.initState(s);
 
-					// 履歴疑似状態を含むときに履歴データベースに追加
-					for(IVertex sv : svs){
-						if(sv instanceof IPseudostate){
-							IPseudostate pse = (IPseudostate)sv;
-							if(pse.isShallowHistoryPseudostate()){
-								System.out.println(s.getName() + " has ShallowHistoryPseudoState");
-								if(shallowHistoryPseudostateMap.containsKey(s) == false){
-									shallowHistoryPseudostateMap.put(s, null);
-								}
-							} else if(pse.isDeepHistoryPseudostate()){
-								System.out.println(s.getName() + " has DeepHistoryPseudoState");
-								if(deepHistoryPseudostateMap.containsKey(s) == false){
-									deepHistoryPseudostateMap.put(s, null);
-								}
-							}
-						}
-					}
+				// 状態の疑似開始状態へ進む
+				List<IPseudostate> pss = esm.goIntoState(s);
+				for(IVertex ps : pss){
+					v = ps;
 
-					//開始疑似状態へ進む
-					for(IVertex sv : svs){
-						System.out.println(s.getName() + " has " + sv.getName());
-						if(sv instanceof IPseudostate){
-							IPseudostate pse = (IPseudostate)sv;
-							System.out.println(pse.getName() + " is IPseudoState");
-
-							if(pse.isInitialPseudostate() == true){
-								System.out.println(pse.getName() + " is InitialPseudoState");
-								v = pse;
-
-								if(showInitialPseudoState == true){
-									System.out.println(getInitialPseudoStateName(v));
-									execResults.add(getInitialPseudoStateName(v));
-									execPresentations.add(getPresentation(v));
-								}
-
-								break;
-
-							}
-						}
-					}
-
-				}
-
-			// 履歴へ遷移
-			if(v instanceof IPseudostate){
-				IPseudostate pse = (IPseudostate)v;
-				IVertex cv = (IVertex)pse.getContainer();
-				IVertex hv = null;
-				if(cv != null){
-					if(pse.isShallowHistoryPseudostate()){
-						System.out.println(pse.getName() + " is ShallowHistoryPseudoState");
-						hv = shallowHistoryPseudostateMap.get(cv);
-						if(hv != null){
-							v = hv;
-							System.out.println(getVertexName(v));
-							execResults.add(getVertexName(v));
-							execPresentations.add(getPresentation(v));
-						}
-					} else if(pse.isDeepHistoryPseudostate()){
-						System.out.println(pse.getName() + " is DeepHistoryPseudoState");
-						hv = deepHistoryPseudostateMap.get(cv);
-						if(hv != null){
-							v = hv;
-							System.out.println(getVertexName(v));
-							execResults.add(getVertexName(v));
-							execPresentations.add(getPresentation(v));
-						}
+					if(showInitialPseudoState == true){
+						System.out.println(ExecStateMachine.getInitialPseudoStateName(v));
+						execResults.add(ExecStateMachine.getInitialPseudoStateName(v));
+						execPresentations.add(getPresentation(v));
 					}
 				}
 			}
 
+			// 履歴状態だったら、履歴へ遷移
+			if(v instanceof IPseudostate){
+				IVertex hv = esm.getHistoryState((IPseudostate)v);
+				if(hv != null){
+					v = hv;
+					System.out.println(ExecStateMachine.getVertexName(v));
+					execResults.add(ExecStateMachine.getVertexName(v));
+					execPresentations.add(getPresentation(v));
+				}
+			}
+
 			// 新しい状態への入場アクションを記録
-			saveEntryActions(currentVerticies, getVerticies(v), null);
+			saveEntryActions(esm.getCurrentState(index), esm.getVertexList(v), null);
 
 			// 現在の状態を更新
-			currentVerticies = getVerticies(v);
+			esm.updateCurrentState(v, index);
 
 			// 履歴を記憶
-			saveHistory();			
+			esm.saveHistory();			
 
 
 			// null遷移
-			for(IVertex cv : currentVerticies){
+			for(IVertex cv : esm.getCurrentState(0)){
 				ITransition[] cvts = cv.getOutgoings();
 				System.out.println("nvts size=" + cvts.length);
 
@@ -988,11 +912,11 @@ IEntitySelectionListener
 
 				// 出力遷移があれば、
 				for(ITransition cvt : cvts){
-					if(isNullTransition(cvt)){
+					if(ExecStateMachine.isNullTransition(cvt)){
 
 						v = cvt.getTarget();
 
-						goTransition(cvt, v);
+						goTransition(cvt, v, index);
 
 						t = cvt;
 
@@ -1011,47 +935,10 @@ IEntitySelectionListener
 
 	}
 
-	private void saveHistory() {
-		if(currentVerticies.size() > 1){
-			for(int nvi = 1; nvi < currentVerticies.size(); nvi++){
-				IVertex nv = currentVerticies.get(nvi);
-				if(shallowHistoryPseudostateMap.containsKey(nv) == true){
-					IVertex addv = currentVerticies.get(nvi-1);
-					if(addv instanceof IState){
-						System.out.println("add shallowHistory " + nv + ":" + addv);
-						shallowHistoryPseudostateMap.put(nv, addv);
-					}
-				} else if(deepHistoryPseudostateMap.containsKey(nv) == true){
-					IVertex addv = currentVerticies.get(0);
-					if(addv instanceof IState){
-						System.out.println("add deepHistory " + nv + ":" + addv);
-						deepHistoryPseudostateMap.put(nv, addv);
-					}
-				}
-			}
-		}
-	}
-
-	private boolean isNullTransition(ITransition t){
-		return (t.getGuard().equals("") && t.getEvent().equals(""));
-	}
-
-	private List<IVertex> getVerticies(IVertex v) {
-		List<IVertex> verticies = new ArrayList<IVertex>();
-		IVertex vv = v;
-		do{
-			verticies.add(vv);
-			//System.out.println("## " + verticies.size() + ":" + "[" + vv.getName() + "]");
-			vv = (IVertex)vv.getContainer();
-		} while(vv != null);
-
-		return verticies;
-	}
-
-
+	// action functions
 	private boolean showAction = false;
 	private void saveTransitionAction(ITransition t) {
-		String tname = getTransitionName(t);
+		String tname = ExecStateMachine.getTransitionName(t);
 		String actions= t.getAction();
 
 		if(actions.equals("") == false){
@@ -1069,12 +956,12 @@ IEntitySelectionListener
 		// IStateだったら保存
 		if(v instanceof IState){
 			IState s = (IState)v;
-			String sname = getVertexName(s);
+			String sname = ExecStateMachine.getVertexName(s);
 
 			// 元の遷移がない場合は、状態を元にする
 			INamedElement beforeNamedElement = (t != null) ? t : v;
 
-			String tname = t != null ? getTransitionName(t) : "";
+			String tname = t != null ? ExecStateMachine.getTransitionName(t) : "";
 
 			String entrys = s.getEntry();
 			if(entrys.equals("") == false){
@@ -1104,9 +991,9 @@ IEntitySelectionListener
 		// IStateだったら保存
 		if(v instanceof IState){
 			IState s = (IState)v;
-			String sname = getVertexName(s);
+			String sname = ExecStateMachine.getVertexName(s);
 
-			String tname = getTransitionName(t);
+			String tname = ExecStateMachine.getTransitionName(t);
 
 			String exits = s.getExit();
 			if(exits.equals("") == false){
@@ -1121,6 +1008,7 @@ IEntitySelectionListener
 		}
 	}
 
+	// command functions
 	private boolean isExecutableCommand(String command){
 		// コメント行でない
 		if(command.startsWith("//") == true){
@@ -1141,28 +1029,6 @@ IEntitySelectionListener
 	private String[] getCommand(String commandString){
 		return commandString
 				.split(COMMANDSEPARATOR);
-	}
-
-	private String getTransitionName(ITransition t) {
-		String guard = t.getGuard();
-		String gstr = guard.equals("") ? "-" : "[" + guard + "]";
-
-		String event = t.getEvent();
-		String estr = event.equals("") ? "null" : event;
-
-		return  "    " + "-" + gstr + "-> " + estr;
-	}
-
-	private String getUncaughtTransition(String label){
-		return ("    " + "xxxx " + label);
-	}
-
-	private String getVertexName(IVertex v) {
-		return "[" + v.getName() + "]";
-	}
-
-	private String getInitialPseudoStateName(IVertex v) {
-		return "(EntryPoint:" + v.getName()+ ")";
 	}
 
 	// stm view functions
@@ -1199,7 +1065,6 @@ IEntitySelectionListener
 		}
 		return ret;
 	}
-
 
 	private boolean showPresentationVertexs = true;
 	private void updatePresentationView(List<IPresentation> ps, int index) {
@@ -1315,6 +1180,10 @@ IEntitySelectionListener
 	private void updateViewProperties(IDiagram diagram) throws InvalidUsingException {
 		// 選択図を保存する
 		selectedDiagram = diagram;
+
+		if(selectedDiagram instanceof IStateMachineDiagram){
+			esm = new ExecStateMachine(((IStateMachineDiagram)selectedDiagram).getStateMachine());
+		}
 
 		// 選択図のビュープロパティーをクリアする
 		try {
