@@ -8,6 +8,7 @@ public class TreeNode<T> implements Cloneable {
 	private T value = null;
 	private List<TreeNode<T>> children = new ArrayList<TreeNode<T>>();
 
+	// コンストラクタ
 	public TreeNode(){
 		this(null);
 	}
@@ -21,6 +22,7 @@ public class TreeNode<T> implements Cloneable {
 		this.value = value;
 	}
 	
+	// 情報の取得
 	public TreeNode<T> getParent(){
 		return parent;
 	}
@@ -37,13 +39,32 @@ public class TreeNode<T> implements Cloneable {
 		return (size() == 0);
 	}
 	
+	public List<TreeNode<T>> getSubNodes(){
+		return children;
+	}
+	
 	public int subNodeSize(){
 		return children.size();
 	}
 
-	public TreeNode<T> addSubNode(T value) {
+	// 追加、削除
+	public TreeNode<T> addSubValue(T value) {
 		TreeNode<T> newChild = new TreeNode<T>(this, value);
+		return addSubNode(newChild);
+	}
+
+	public TreeNode<T> removeSubValue(T value) {
+		TreeNode<T> newChild = new TreeNode<T>(this, value);
+		return removeSubNode(newChild);
+	}
+
+	public TreeNode<T> addSubNode(TreeNode<T> newChild) {
 		children.add(newChild);
+		return newChild;
+	}
+
+	public TreeNode<T> removeSubNode(TreeNode<T> newChild) {
+		children.remove(newChild);
 		return newChild;
 	}
 
@@ -55,6 +76,20 @@ public class TreeNode<T> implements Cloneable {
 		this.value = value;
 	}
 
+	// 足し算、引き算
+	public void plusTreeNodes(TreeNode<T> treeNodes){
+		
+		
+	}
+
+	public void subtractTreeNodes(TreeNode<T> treeNodes){
+		
+		
+	}
+
+	
+	// コピー
+
 	public TreeNode<T> clone(){
 		TreeNode<T> ret = new TreeNode<T>(this.parent, this.value);
 		ret.children = clone(this.children);
@@ -62,7 +97,7 @@ public class TreeNode<T> implements Cloneable {
 		return ret;
 
 	}
-
+	
 	private List<TreeNode<T>> clone(List<TreeNode<T>> ts){
 		List<TreeNode<T>> ret = new ArrayList<TreeNode<T>>();
 		for(TreeNode<T> t : ts){
@@ -70,7 +105,31 @@ public class TreeNode<T> implements Cloneable {
 		}
 		return ret;
 	}
+	
+	// 全部取得
 
+	public List<TreeNode<T>> getAllNodes() {
+		List<TreeNode<T>> ret = new ArrayList<TreeNode<T>>();
+
+		ret.add(this);
+		for(int i = this.children.size() - 1; i >= 0; i--){
+			ret.addAll(0, this.children.get(i).getAllNodes());
+		}
+
+		return ret;
+	}
+	
+	public List<T> getAllValues(){
+		List<T> ret = new ArrayList<T>();
+		List<TreeNode<T>> tns = this.getAllNodes();
+		for(TreeNode<T> tn : tns){
+			ret.add(tn.value);
+		}
+		return ret;
+	}
+	
+	
+	// 表示
 	public void printTree() {	
 		System.out.println(this.value);
 		traverse(this);
@@ -86,30 +145,6 @@ public class TreeNode<T> implements Cloneable {
 		return;
 	}
 
-	public List<TreeNode<T>> getSubNodes(){
-		return children;
-	}
-
-	public List<TreeNode<T>> getAllNodes() {
-		List<TreeNode<T>> ret = new ArrayList<TreeNode<T>>();
-
-		ret.add(this);
-		for(int i = this.children.size() - 1; i >= 0; i--){
-			ret.addAll(0, this.children.get(i).getAllNodes());
-		}
-
-		return ret;
-	}
-	
-	public List<T> getAll(){
-		List<T> ret = new ArrayList<T>();
-		List<TreeNode<T>> tns = this.getAllNodes();
-		for(TreeNode<T> tn : tns){
-			ret.add(tn.value);
-		}
-		return ret;
-	}
-	
 	public String toString(){
 		return value.toString();
 	}

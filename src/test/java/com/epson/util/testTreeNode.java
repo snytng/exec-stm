@@ -21,7 +21,7 @@ public class testTreeNode {
 		TreeNode<String> tn = new TreeNode<String>("root");
 		assertEquals(tn.subNodeSize(),0);
 
-		TreeNode<String> child = tn.addSubNode("test");
+		TreeNode<String> child = tn.addSubValue("test");
 		assertEquals(tn.subNodeSize(),1);
 		assertEquals(child.subNodeSize(),0);	
 	}
@@ -31,7 +31,7 @@ public class testTreeNode {
 		TreeNode<String> tn = new TreeNode<String>("root");
 		assertEquals(tn.subNodeSize(),0);
 
-		TreeNode<String> child = tn.addSubNode("test");
+		TreeNode<String> child = tn.addSubValue("test");
 		assertEquals(tn.subNodeSize(),1);
 		assertEquals(child.subNodeSize(),0);	
 
@@ -44,7 +44,7 @@ public class testTreeNode {
 		TreeNode<String> tn = new TreeNode<String>("root");
 		assertEquals(tn.subNodeSize(),0);
 
-		TreeNode<String> child = tn.addSubNode("test");
+		TreeNode<String> child = tn.addSubValue("test");
 		assertEquals(tn.subNodeSize(),1);
 		assertEquals(child.subNodeSize(),0);	
 
@@ -62,7 +62,7 @@ public class testTreeNode {
 	@Test
 	public void testClone() {
 		TreeNode<String> tn = new TreeNode<String>("root");
-		TreeNode<String> child = tn.addSubNode("test");
+		TreeNode<String> child = tn.addSubValue("test");
 
 		//tn.printTree();
 		
@@ -80,16 +80,16 @@ public class testTreeNode {
 	@Test
 	public void testNumberOfNodes() {
 		TreeNode<String> root   = new TreeNode<String>("root");
-		TreeNode<String> sub1   = root.addSubNode( " sub1");
-		TreeNode<String> sub11  = sub1.addSubNode( "  sub11");
-		TreeNode<String> sub111 = sub11.addSubNode("   sub111");
-		TreeNode<String> sub112 = sub11.addSubNode("   sub112");
-		TreeNode<String> sub12  = sub1.addSubNode( "  sub12");
-		TreeNode<String> sub121 = sub12.addSubNode("   sub121");
-		TreeNode<String> sub2   = root.addSubNode( " sub2");
-		TreeNode<String> sub21  = sub2.addSubNode( "  sub21");
-		TreeNode<String> sub22  = sub2.addSubNode( "  sub22");
-		TreeNode<String> sub23  = sub2.addSubNode( "  sub23");
+		TreeNode<String> sub1   = root.addSubValue( " sub1");
+		TreeNode<String> sub11  = sub1.addSubValue( "  sub11");
+		TreeNode<String> sub111 = sub11.addSubValue("   sub111");
+		TreeNode<String> sub112 = sub11.addSubValue("   sub112");
+		TreeNode<String> sub12  = sub1.addSubValue( "  sub12");
+		TreeNode<String> sub121 = sub12.addSubValue("   sub121");
+		TreeNode<String> sub2   = root.addSubValue( " sub2");
+		TreeNode<String> sub21  = sub2.addSubValue( "  sub21");
+		TreeNode<String> sub22  = sub2.addSubValue( "  sub22");
+		TreeNode<String> sub23  = sub2.addSubValue( "  sub23");
 
 		assertEquals(root.subNodeSize(), 2);
 		assertEquals(sub1.subNodeSize(), 2);
@@ -104,16 +104,16 @@ public class testTreeNode {
 	@Test
 	public void testGetAllNodes() {
 		TreeNode<String> root   = new TreeNode<String>("root");
-		TreeNode<String> sub1   = root.addSubNode( " sub1");
-		TreeNode<String> sub11  = sub1.addSubNode( "  sub11");
-		TreeNode<String> sub111 = sub11.addSubNode("   sub111");
-		TreeNode<String> sub112 = sub11.addSubNode("   sub112");
-		TreeNode<String> sub12  = sub1.addSubNode( "  sub12");
-		TreeNode<String> sub121 = sub12.addSubNode("   sub121");
-		TreeNode<String> sub2   = root.addSubNode( " sub2");
-		TreeNode<String> sub21  = sub2.addSubNode( "  sub21");
-		TreeNode<String> sub22  = sub2.addSubNode( "  sub22");
-		TreeNode<String> sub23  = sub2.addSubNode( "  sub23");
+		TreeNode<String> sub1   = root.addSubValue( " sub1");
+		TreeNode<String> sub11  = sub1.addSubValue( "  sub11");
+		TreeNode<String> sub111 = sub11.addSubValue("   sub111");
+		TreeNode<String> sub112 = sub11.addSubValue("   sub112");
+		TreeNode<String> sub12  = sub1.addSubValue( "  sub12");
+		TreeNode<String> sub121 = sub12.addSubValue("   sub121");
+		TreeNode<String> sub2   = root.addSubValue( " sub2");
+		TreeNode<String> sub21  = sub2.addSubValue( "  sub21");
+		TreeNode<String> sub22  = sub2.addSubValue( "  sub22");
+		TreeNode<String> sub23  = sub2.addSubValue( "  sub23");
 
 		List<TreeNode<String>> list = root.getAllNodes();
 
@@ -140,10 +140,10 @@ public class testTreeNode {
 	@Test
 	public void testOneLineNodes() {
 		TreeNode<String> root    = new TreeNode<String>("root");
-		TreeNode<String> sub1    = root.addSubNode(  " sub1");
-		TreeNode<String> sub11   = sub1.addSubNode(  "  sub11");
-		TreeNode<String> sub111  = sub11.addSubNode( "   sub111");
-		TreeNode<String> sub1111 = sub111.addSubNode("    sub1111");
+		TreeNode<String> sub1    = root.addSubValue(  " sub1");
+		TreeNode<String> sub11   = sub1.addSubValue(  "  sub11");
+		TreeNode<String> sub111  = sub11.addSubValue( "   sub111");
+		TreeNode<String> sub1111 = sub111.addSubValue("    sub1111");
 
 		List<TreeNode<String>> list = root.getAllNodes();
 
@@ -158,18 +158,18 @@ public class testTreeNode {
 	@Test
 	public void testGetAll() {
 		TreeNode<String> root   = new TreeNode<String>("root");
-		TreeNode<String> sub1   = root.addSubNode( " sub1");
-		TreeNode<String> sub11  = sub1.addSubNode( "  sub11");
-		TreeNode<String> sub111 = sub11.addSubNode("   sub111");
-		TreeNode<String> sub112 = sub11.addSubNode("   sub112");
-		TreeNode<String> sub12  = sub1.addSubNode( "  sub12");
-		TreeNode<String> sub121 = sub12.addSubNode("   sub121");
-		TreeNode<String> sub2   = root.addSubNode( " sub2");
-		TreeNode<String> sub21  = sub2.addSubNode( "  sub21");
-		TreeNode<String> sub22  = sub2.addSubNode( "  sub22");
-		TreeNode<String> sub23  = sub2.addSubNode( "  sub23");
+		TreeNode<String> sub1   = root.addSubValue( " sub1");
+		TreeNode<String> sub11  = sub1.addSubValue( "  sub11");
+		TreeNode<String> sub111 = sub11.addSubValue("   sub111");
+		TreeNode<String> sub112 = sub11.addSubValue("   sub112");
+		TreeNode<String> sub12  = sub1.addSubValue( "  sub12");
+		TreeNode<String> sub121 = sub12.addSubValue("   sub121");
+		TreeNode<String> sub2   = root.addSubValue( " sub2");
+		TreeNode<String> sub21  = sub2.addSubValue( "  sub21");
+		TreeNode<String> sub22  = sub2.addSubValue( "  sub22");
+		TreeNode<String> sub23  = sub2.addSubValue( "  sub23");
 
-		List<String> list = root.getAll();
+		List<String> list = root.getAllValues();
 
 		assertEquals(list.get(0), "   sub111");
 		assertEquals(list.get(1), "   sub112");

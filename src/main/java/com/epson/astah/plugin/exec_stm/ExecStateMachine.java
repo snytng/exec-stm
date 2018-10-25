@@ -1,10 +1,13 @@
 package com.epson.astah.plugin.exec_stm;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.change_vision.jude.api.inf.exception.InvalidUsingException;
 import com.change_vision.jude.api.inf.model.IPseudostate;
 import com.change_vision.jude.api.inf.model.IState;
 import com.change_vision.jude.api.inf.model.IStateMachine;
@@ -14,52 +17,172 @@ import com.epson.util.TreeNode;
 
 public class ExecStateMachine {
 	private IStateMachine sm = null;
-	
-	TreeNode<IVertex> currentVerticies = null; 
-	List<IVertex> currentVertex = null;
-	Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
-	Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
+
+	private TreeNode<IVertex> currentVerticies = null; 
+	private List<IVertex> currentVertex = null;
+	private Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
+	private Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
+	private Map<IVertex, IVertex[]> multipleRegionVertexMap = null;
 
 	public ExecStateMachine(IStateMachine sm){
 		this.sm  = sm;
 	}
-	
+
 	public void init(){
 		// 状態遷移実行のためのデータをリセット
 		currentVerticies = new TreeNode<IVertex>();
 		currentVertex = new ArrayList<IVertex>();
 		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
 		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+
+		initHistory();
+
+		initRegion();
 	}
-	
+
+	private List<IVertex> getAllVerticies(){
+		List<IVertex> ret = new ArrayList<IVertex>(); 
+		IVertex[] vs = sm.getVertexes();
+		System.out.println("@@ getAllVerticies size=" + vs.length);
+		for(IVertex v : vs){
+			if(v instanceof IState){
+				ret.add(v);
+				System.out.println("@@ getAllVerticies " + v.getName());
+				getAllVerticies(ret, (IState)v);
+			}
+		}
+		return ret;
+	}
+
+	private void getAllVerticies(List<IVertex> lv, IState s){
+		IVertex[] vs = s.getSubvertexes();
+		
+		
+		System.out.println("@@ getAllVerticies(List) size=" + vs.length);
+		for(IVertex v : vs){
+			if(v instanceof IState){
+				lv.add(v);
+				System.out.println("@@ getAllVerticies(List) " + v.getName());
+				getAllVerticies(lv, (IState)v);
+			}
+		}
+	}	
+
+	private void initHistory(){
+		List<IVertex> vs = getAllVerticies();
+
+		System.out.println("@@ initHistory size=" + vs.size());
+		for(IVertex sv : vs){
+			if(sv instanceof IPseudostate){
+				IPseudostate pse = (IPseudostate)sv;
+
+				// Shallow
+				if(pse.isShallowHistoryPseudostate()){	
+					IState s = (IState)pse.getContainer();
+					for(int i = 0; i < s.getRegionSize(); i++){
+						try {
+							List<IVertex> lvs;
+							lvs = Arrays.asList(s.getSubvertexes(i));
+							if(lvs.contains(pse)){
+								for(IVertex lv : lvs){
+									if(lv instanceof IState){
+										shallowHistoryPseudostateMap.put(lv, pse);
+										System.out.println("@@ shallowHistory: " + lv.getName() + "->" + pse.getName());
+									} else if(pse == lv){
+										shallowHistoryPseudostateMap.put(pse, null);
+										System.out.println("@@ shallowHistoryPseudoState: " + pse.getName());
+									}
+								}
+							}
+						} catch (InvalidUsingException e) {
+							e.printStackTrace();
+						}
+					}
+
+				}
+				// Deep
+				else if(pse.isDeepHistoryPseudostate()){
+					IState s = (IState)pse.getContainer();
+					for(int i = 0; i < s.getRegionSize(); i++){
+						try {
+							List<IVertex> lvs;
+							lvs = Arrays.asList(s.getSubvertexes(i));
+							if(lvs.contains(pse)){
+								for(IVertex lv : lvs){
+									if(lv instanceof IState){
+										deepHistoryPseudostateMap.put(lv, pse);
+										System.out.println("@@ deepHistory: " + lv.getName() + "->" + pse.getName());
+									} else if(pse == lv){
+										deepHistoryPseudostateMap.put(pse, null);
+										System.out.println("@@ deepHistoryPseudoState: " + pse.getName());
+									}
+								}
+							}
+						} catch (InvalidUsingException e) {
+							e.printStackTrace();
+						}
+					}
+				}
+			}
+		}
+
+	}
+
+	private void initRegion() {
+		multipleRegionVertexMap = new HashMap<IVertex, IVertex[]>(); 
+		for(IVertex v : sm.getVertexes()){
+			if(v instanceof IState){
+				IState s = (IState)v;
+				if(s.getRegionSize() > 1){
+					for(int regionNo = 0; regionNo < s.getRegionSize(); regionNo++){
+						try {
+							multipleRegionVertexMap.put(v, s.getSubvertexes(regionNo));
+						} catch (InvalidUsingException e) {
+							e.printStackTrace();
+						}
+					}
+				}
+			}
+		}
+	}
+
 	public boolean isRunning(){
 		return (currentVertex != null && currentVertex.isEmpty() == false);
 	}
-	
+
 	public void fireEvent(ITransition t){
-		
+
 		return;
 	}
-	
+
 	public void updateCurrentState(IVertex v, int index){
 		currentVertex = getVertexList(v);
+
+		currentVerticies = getVertexTree(v);
+		currentVerticies.printTree();
+
 		/*
 		if(currentVerticies.isEmpty()){
 			currentVerticies.add(currentVertex);
 		} else {
 			currentVerticies.set(index, currentVertex);		
 		}
-		*/
+		 */
 	}
-	
+
 	public List<IVertex> getCurrentState(int index){
 		return currentVertex;
-		//return currentVerticies.get(index);
 	}
-	
+
+	public List<IVertex> getCurrentStates(){
+		return currentVerticies.getAllValues();
+	}
+
+
 	public List<IVertex> getVertexList(IVertex v) {
 		List<IVertex> verticies = new ArrayList<IVertex>();
 		IVertex vv = v;
+
 		do{
 			verticies.add(vv);
 			//System.out.println("## " + verticies.size() + ":" + "[" + vv.getName() + "]");
@@ -68,9 +191,8 @@ public class ExecStateMachine {
 
 		return verticies;
 	}
-	
+
 	public List<IVertex> getCurrentTreeState() {
-		// TODO Auto-generated method stub
 		List<IVertex> ret = new ArrayList<IVertex>();
 		return ret;
 	}
@@ -78,29 +200,29 @@ public class ExecStateMachine {
 	public List<IVertex> getNewTreeState(IVertex v) {
 		// TODO Auto-generated method stub
 		TreeNode<IVertex> newVertexTree = getVertexTree(v);
-		
-		TreeNode<IVertex> copyVertexTree = currentVerticies.clone();
-		
+
+		TreeNode<IVertex> cloneVertexTree = currentVerticies.clone();
+
 		//copyVertexTree.replace(newVertexTree);
-		
-		return copyVertexTree.getAll();
+
+		return cloneVertexTree.getAllValues();
 	}
-	
+
 	public TreeNode<IVertex> getVertexTree(IVertex v) {
+		List<IVertex> vertices = getVertexList(v);
+		Collections.reverse(vertices);
+
 		TreeNode<IVertex> root = new TreeNode<IVertex>();
-		
-		TreeNode<IVertex> verticies = root;
-		IVertex vv = v;
-		do{
-			verticies = verticies.addSubNode(vv);
-			//System.out.println("## " + verticies.size() + ":" + "[" + vv.getName() + "]");
-			vv = (IVertex)vv.getContainer();
-		} while(vv != null);
+		TreeNode<IVertex> tn = root;
+
+		for(IVertex vv : vertices){
+			tn = tn.addSubValue(vv);
+		}
 
 		return root;
 	}
 
-	
+
 	public void initState(IState s){
 		IVertex[] svs = s.getSubvertexes();
 
@@ -122,10 +244,10 @@ public class ExecStateMachine {
 			}
 		}
 	}
-	
+
 	public List<IPseudostate> goIntoState(IState s){
 		List<IPseudostate> ret = new ArrayList<IPseudostate>();
-		
+
 		IVertex[] svs = s.getSubvertexes();
 		//開始疑似状態へ進む
 		for(IVertex sv : svs){
@@ -140,11 +262,11 @@ public class ExecStateMachine {
 				}
 			}
 		}
-		
+
 		return ret;
 	}
 
-	public void saveHistory() {
+	public void saveHistoryState() {
 		if(currentVertex.size() > 1){
 			for(int nvi = 1; nvi < currentVertex.size(); nvi++){
 				IVertex nv = currentVertex.get(nvi);
@@ -164,7 +286,7 @@ public class ExecStateMachine {
 			}
 		}
 	}
-	
+
 	public IVertex getHistoryState(IPseudostate pse){
 		IVertex cv = (IVertex)pse.getContainer();
 		IVertex hv = null;
@@ -186,7 +308,7 @@ public class ExecStateMachine {
 		if(vs.length == 0){
 			return null;
 		}
-		
+
 		for(IVertex v : vs){
 			if(v instanceof IPseudostate){
 				IPseudostate ps = (IPseudostate)v;
@@ -202,12 +324,12 @@ public class ExecStateMachine {
 	public boolean hasInitialPseudoState() {
 		return (hasInitialPseudoState(sm.getVertexes()) == 1);
 	}
-	
+
 	public int hasInitialPseudoState(IVertex[] vs) {
 		if(vs.length == 0){
 			return 0;
 		}
-		
+
 		for(IVertex v : vs){
 			if(v instanceof IPseudostate){
 				IPseudostate ps = (IPseudostate)v;
@@ -219,7 +341,7 @@ public class ExecStateMachine {
 
 		return -1; 
 	}
-	
+
 	// transition
 	public static  boolean isNullTransition(ITransition t){
 		return (t.getGuard().equals("") && t.getEvent().equals(""));
@@ -237,7 +359,7 @@ public class ExecStateMachine {
 	public static String getInitialPseudoStateName(IVertex v) {
 		return "(EntryPoint:" + v.getName()+ ")";
 	}
-	
+
 	public static String getTransitionName(ITransition t) {
 		String guard = t.getGuard();
 		String gstr = guard.equals("") ? "-" : "[" + guard + "]";
@@ -260,7 +382,7 @@ public class ExecStateMachine {
 	public boolean hasVertex(IVertex v) {
 		return hasVertex(v, sm.getVertexes());
 	}
-	
+
 	private boolean hasVertex(IVertex v, IVertex[] vvs) {
 		for(IVertex vv : vvs){
 			if(vv.equals(v)){
@@ -274,18 +396,18 @@ public class ExecStateMachine {
 		return false;
 	}
 
-	
+
 	enum IsIn {
 		EQUALS,
 		SUBSETOF,
 		NOTIN
 	}
-	
+
 	public IsIn isIn(IVertex v){
 		if(currentVertex == null || currentVertex.isEmpty()){
 			return IsIn.NOTIN;
 		}
-		
+
 		if(currentVertex.get(0) == v){
 			return IsIn.EQUALS;
 		}

@@ -678,30 +678,28 @@ IEntitySelectionListener
 					}
 
 					if(v != null){
-						goNextVertex(v, t, 0);
+						int index = 0;
+						goNextVertex(v, t, index);
 						isCommandExecuted  = true;
 					}
 				}
 
 				// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
-				
-				for(int index = 0; index < esm.currentVerticies.size(); index++){
-					
-					LOOP: for(IVertex nv : esm.getCurrentState(index)){
-						ITransition[] vts = nv.getOutgoings();
-						for(ITransition vt : vts){
-							if(ExecStateMachine.getTransitionName(vt).equals(ExecStateMachine.getTransitionName(t))){
+				int index = 0;					
+				LOOP: for(IVertex nv : esm.getCurrentStates()){
+					ITransition[] vts = nv.getOutgoings();
+					for(ITransition vt : vts){
+						if(ExecStateMachine.getTransitionName(vt).equals(ExecStateMachine.getTransitionName(t))){
 
-								IVertex v = vt.getTarget();
+							IVertex v = vt.getTarget();
 
-								goTransition(vt, v, index);
+							goTransition(vt, v, index);
 
-								goNextVertex(v, vt, index);
+							goNextVertex(v, vt, index);
 
-								isCommandExecuted  = true;
-								
-								break LOOP;
-							}
+							isCommandExecuted  = true;
+
+							break LOOP;
 						}
 					}
 				}
@@ -718,7 +716,8 @@ IEntitySelectionListener
 
 				// 現在の状態がなければ、開始点にする
 				if(esm.isRunning() == false){
-					goNextVertex(v, null, 0);
+					int index = 0;
+					goNextVertex(v, null, index);
 					isCommandExecuted  = true;
 
 				} 
@@ -841,7 +840,7 @@ IEntitySelectionListener
 				esm.updateCurrentState(v, index);
 
 				// 履歴を記憶
-				esm.saveHistory();			
+				esm.saveHistoryState();			
 
 			} 
 			// 通常の状態だったら、
@@ -861,13 +860,14 @@ IEntitySelectionListener
 				esm.updateCurrentState(v, index);
 
 				// 履歴を記憶
-				esm.saveHistory();			
+				esm.saveHistoryState();			
 
 				// 状態の初期化
 				esm.initState(s);
 
 				// 状態の疑似開始状態へ進む
 				List<IPseudostate> pss = esm.goIntoState(s);
+				System.out.println(s.getName() + " has " + pss.size() + " pseudostate(s).");
 				for(IVertex ps : pss){
 					v = ps;
 
@@ -897,11 +897,11 @@ IEntitySelectionListener
 			esm.updateCurrentState(v, index);
 
 			// 履歴を記憶
-			esm.saveHistory();			
+			esm.saveHistoryState();			
 
 
 			// null遷移
-			for(IVertex cv : esm.getCurrentState(0)){
+			for(IVertex cv : esm.getCurrentState(index)){
 				ITransition[] cvts = cv.getOutgoings();
 				System.out.println("nvts size=" + cvts.length);
 
