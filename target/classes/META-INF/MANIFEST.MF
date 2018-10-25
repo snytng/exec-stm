@@ -3,7 +3,7 @@ Bundle-Description: %bundle.description
 Bundle-SymbolicName: com.epson.astah.plugin.exec_stm; singleton:=true
 Built-By: 0098017
 Bundle-ManifestVersion: 2
-Bnd-LastModified: 1535164563165
+Bnd-LastModified: 1540446393389
 Embed-Dependency: *;scope=compile|runtime;type=!pom
 Import-Package: com.change_vision.jude.api.inf;resolution:=optional,co
  m.change_vision.jude.api.inf.exception;resolution:=optional,com.chang
@@ -26,5 +26,5 @@ Bundle-Name: %bundle.name
 Bundle-Activator: com.epson.astah.plugin.exec_stm.Activator
 Private-Package: com.epson.astah.plugin.exec_stm.internal.*
 Created-By: Apache Maven Bundle Plugin
-Build-Jdk: 1.8.0_161
+Build-Jdk: 1.8.0_191
 
