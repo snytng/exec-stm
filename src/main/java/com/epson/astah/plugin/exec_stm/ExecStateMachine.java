@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.change_vision.jude.api.inf.exception.InvalidUsingException;
 import com.change_vision.jude.api.inf.model.IPseudostate;
@@ -18,11 +19,13 @@ import com.epson.util.TreeNode;
 public class ExecStateMachine {
 	private IStateMachine sm = null;
 
+	private List<IVertex> vertices = null;
 	private TreeNode<IVertex> currentVerticies = null; 
 	private List<IVertex> currentVertex = null;
 	private Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
 	private Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
-	private Map<IVertex, IVertex[]> multipleRegionVertexMap = null;
+	private Map<IVertex, IVertex[][]> multipleRegionVertexMap = null;
+	private Map<IVertex, IVertex> parentVertex = null;
 
 	public ExecStateMachine(IStateMachine sm){
 		this.sm  = sm;
@@ -40,24 +43,27 @@ public class ExecStateMachine {
 		initRegion();
 	}
 
-	private List<IVertex> getAllVerticies(){
-		List<IVertex> ret = new ArrayList<IVertex>(); 
+	public List<IVertex> getAllVerticies(){
+		if(vertices != null){
+			return vertices;
+		}
+
+		vertices = new ArrayList<IVertex>(); 
 		IVertex[] vs = sm.getVertexes();
 		System.out.println("@@ getAllVerticies size=" + vs.length);
 		for(IVertex v : vs){
 			if(v instanceof IState){
-				ret.add(v);
+				vertices.add(v);
 				System.out.println("@@ getAllVerticies " + v.getName());
-				getAllVerticies(ret, (IState)v);
+				getAllVerticies(vertices, (IState)v);
 			}
 		}
-		return ret;
+		return vertices;
 	}
 
 	private void getAllVerticies(List<IVertex> lv, IState s){
 		IVertex[] vs = s.getSubvertexes();
-		
-		
+
 		System.out.println("@@ getAllVerticies(List) size=" + vs.length);
 		for(IVertex v : vs){
 			if(v instanceof IState){
@@ -68,6 +74,21 @@ public class ExecStateMachine {
 		}
 	}	
 
+	/**
+	 * 名前からIVertexを取得する
+	 */
+	public IVertex getVertexOf(String name){
+		for(IVertex v : getAllVerticies()){
+			if(v.getName().equals(name)){
+				return v;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * 履歴状態を初期化
+	 */
 	private void initHistory(){
 		List<IVertex> vs = getAllVerticies();
 
@@ -128,24 +149,50 @@ public class ExecStateMachine {
 
 	}
 
+	/**
+	 * 領域データベースを作成
+	 */
 	private void initRegion() {
-		multipleRegionVertexMap = new HashMap<IVertex, IVertex[]>(); 
-		for(IVertex v : sm.getVertexes()){
+		multipleRegionVertexMap = new HashMap<IVertex, IVertex[][]>(); 
+		parentVertex = new HashMap<IVertex, IVertex>();
+		for(IVertex v : getAllVerticies()){
 			if(v instanceof IState){
 				IState s = (IState)v;
-				if(s.getRegionSize() > 1){
-					for(int regionNo = 0; regionNo < s.getRegionSize(); regionNo++){
-						try {
-							multipleRegionVertexMap.put(v, s.getSubvertexes(regionNo));
-						} catch (InvalidUsingException e) {
-							e.printStackTrace();
+				int regionSize = s.getRegionSize();
+				if(regionSize > 1){
+					IVertex[][] regionVertices = new IVertex[regionSize][];
+					try {
+						System.out.println("@@ multipleRegionVertex " + v.getName() + "=" + regionVertices.length);
+						for(int regionNo = 0; regionNo < regionSize; regionNo++){
+							regionVertices[regionNo] = s.getSubvertexes(regionNo);
+							System.out.print("@@ multipleRegionVertex " + v.getName() + "-" + regionNo + "=" + regionVertices[regionNo].length);
+							System.out.print("->");
+							for(IVertex subv : regionVertices[regionNo]){
+								System.out.print(subv.getName() + " ");
+								parentVertex.put(subv, v);
+							}
+							System.out.println();
 						}
+						multipleRegionVertexMap.put(v, regionVertices);
+					} catch (InvalidUsingException e) {
+						e.printStackTrace();
 					}
+
+				} else {
+					multipleRegionVertexMap.put(v, new IVertex[][]{{v}});
 				}
 			}
 		}
 	}
 
+	public IVertex[][] getRegionVertices(IVertex vertex){
+		return multipleRegionVertexMap.get(vertex);
+	}
+
+	public IVertex getParentVertex(IVertex v){
+		return parentVertex.getOrDefault(v, null);
+	}
+	
 	public boolean isRunning(){
 		return (currentVertex != null && currentVertex.isEmpty() == false);
 	}
