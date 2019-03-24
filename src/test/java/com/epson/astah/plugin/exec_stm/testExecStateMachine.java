@@ -1,13 +1,11 @@
 package com.epson.astah.plugin.exec_stm;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
 
 import com.change_vision.jude.api.inf.AstahAPI;
@@ -15,7 +13,6 @@ import com.change_vision.jude.api.inf.model.IDiagram;
 import com.change_vision.jude.api.inf.model.IModel;
 import com.change_vision.jude.api.inf.model.IStateMachine;
 import com.change_vision.jude.api.inf.model.IStateMachineDiagram;
-import com.change_vision.jude.api.inf.model.IVertex;
 import com.change_vision.jude.api.inf.project.ProjectAccessor;
 
 public class testExecStateMachine {

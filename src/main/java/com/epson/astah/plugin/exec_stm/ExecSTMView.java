@@ -427,7 +427,7 @@ IEntitySelectionListener
 
 		int commandCount = 0;
 		for(String commandString : commandStrings){
-			if(isExecutableCommand(commandString) == true){
+			if(isExecutableCommand(commandString)){
 				commandCount++;
 			}
 		}
@@ -601,7 +601,8 @@ IEntitySelectionListener
 
 	private void prepareCommands() {
 		// コマンド領域から文字列を取得し、行で分割する
-		commandStrings = commandTextArea
+		commandStrings = 
+				commandTextArea
 				.getText()
 				.split("\n");
 	}
@@ -643,7 +644,7 @@ IEntitySelectionListener
 
 		String[] command = getCommand(commandString);
 		String label = command[0];
-		String id = command[1];
+		String id    = command[1];
 		System.out.println("@@ command label:id=" + label + ":" + id);
 
 		if(isResetCommand(commandString)){
@@ -654,16 +655,18 @@ IEntitySelectionListener
 		IPresentation commandp = getPresentation(id);
 
 		boolean isCommandExecuted = false;
-		boolean startsWithPseudoInitialStateOfStateMachineDiagram = false;
+		boolean startsWithPseudoInitialState = false;
 
-		//　もし遷移だったら、
-		if(commandp != null && commandp.getModel() instanceof ITransition){
+		// もし遷移だったら、
+		if(isCommandTransition(commandp)){
 			ITransition t = (ITransition)commandp.getModel();
 
-			if(esm.hasTransiton(t) == true){
+			//esm.transit(t);
+
+			if(esm.hasTransiton(t)){
 				System.out.println("@@ The diagram has the Transition:" + commandp.getLabel());
 
-				// 最初に状態が指定されていたら、
+				// 実行中でない＝現在の状態がない場合には、初期状態を設定する
 				if(esm.isRunning() == false){
 					IVertex v = null;
 
@@ -672,11 +675,12 @@ IEntitySelectionListener
 						v = esm.getInitialPseudoState();
 					}
 
-					// 遷移元状態を現在の状態に設定する
-					if(startsWithPseudoInitialStateOfStateMachineDiagram == false){
+					// 遷移の元状態を現在の状態に設定する
+					if(startsWithPseudoInitialState == false){
 						v = t.getSource();
 					}
 
+					// 最初の状態が設定できたら実行
 					if(v != null){
 						int index = 0;
 						goNextVertex(v, t, index);
@@ -686,43 +690,58 @@ IEntitySelectionListener
 
 				// 今の状態から出ていく遷移を検索し、対象の遷移があるかどうかを確認する
 				int index = 0;					
-				LOOP: for(IVertex nv : esm.getCurrentStates()){
-					ITransition[] vts = nv.getOutgoings();
-					for(ITransition vt : vts){
-						if(ExecStateMachine.getTransitionName(vt).equals(ExecStateMachine.getTransitionName(t))){
+				for(IVertex nv : esm.getCurrentStates()){
 
-							IVertex v = vt.getTarget();
+					ITransition vt = esm.getTransitionFromVertex(nv, t);
 
-							goTransition(vt, v, index);
+					if(vt != null){
 
-							goNextVertex(v, vt, index);
+						IVertex v = vt.getTarget();
 
-							isCommandExecuted  = true;
+						goTransition(vt, v, index);
 
-							break LOOP;
-						}
+						goNextVertex(v, vt, index);
+
+						isCommandExecuted  = true;
+
+						break;
 					}
 				}
 			}
 
 		}
 		// もし状態だったら、
-		else if(commandp != null && commandp.getModel() instanceof IVertex){
+		else if(isCommandVertex(commandp)){
 			IVertex v = (IVertex)commandp.getModel();
 
-			if(esm.hasVertex(v) == true){
+			if(esm.hasVertex(v)){
 
 				System.out.println("@@ The diagram has the Vertex:" + commandp.getLabel());
 
-				// 現在の状態がなければ、開始点にする
+				// 現在の状態がなければ、開始状態を設定する
 				if(esm.isRunning() == false){
-					int index = 0;
-					goNextVertex(v, null, index);
-					isCommandExecuted  = true;
 
+					IVertex sv = null;
+
+					// 選択している状態遷移の疑似開始状態に設定する
+					if(esm.hasInitialPseudoState()){
+						sv = esm.getInitialPseudoState();
+					}
+
+					// 遷移の元状態を現在の状態に設定する
+					if(startsWithPseudoInitialState == false){
+						sv = v;
+					}
+
+					// 最初の状態が設定できたら実行
+					if(sv != null){
+						int index = 0;
+						goNextVertex(sv, null, index);
+						isCommandExecuted  = true;
+					}
 				} 
-				// 現在の状態がある場合には、一致結果を表示（IS_IN評価）
 				else {
+					// 指定の状態との一致結果を表示（IS_IN評価）
 					switch(esm.isIn(v)){
 					case EQUALS:
 						System.out.println("<=== OK. Equals " + ExecStateMachine.getVertexName(v));
@@ -747,7 +766,7 @@ IEntitySelectionListener
 						break;
 					}
 					isCommandExecuted  = true;
-				} 
+				}
 			}
 		}
 		// それ以外のモデルでは何もしない
@@ -762,15 +781,23 @@ IEntitySelectionListener
 			execPresentations.add(getPresentation(esm.getCurrentState(0).get(0)));
 		}
 
-		// 結果を表示
+		// 実行結果をリストへ表示
 		resultList.setListData(execResults.toArray(new String[0]));
 
-		// 最後の状態を表示
-		if(updateViewOfLastState == true){
+		// 最後の状態を図上で強調表示
+		if(updateViewOfLastState){
 			int index = execResults.size()-1;
 			System.out.println("show last state:index=" + index);
 			updatePresentationView(execPresentations, index);
 		}
+	}
+
+	private boolean isCommandTransition(IPresentation commandp){
+		return (commandp != null && commandp.getModel() instanceof ITransition);
+	}
+
+	private boolean isCommandVertex(IPresentation commandp){
+		return (commandp != null && commandp.getModel() instanceof IVertex);
 	}
 
 	private static final String COMMAND_EXEC_SEPARATOR = "##########:##########";
@@ -815,7 +842,7 @@ IEntitySelectionListener
 		// 同じ状態を繰り返したら終了。
 		IVertex previousVertex = null;
 
-		// あるいは無限ループを防止するために上限100回で終了。
+		// あるいは無限ループを防止するために上限回(GO_NEXT_VERTEX_LIMIT)で終了。
 		for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
 			System.out.println("goNextVertex:" + i + ",v=" + v.getName());
 
@@ -826,7 +853,7 @@ IEntitySelectionListener
 				System.out.println(v.getName() + " is IPseudoState");
 
 				// 新しい状態への入場アクションを記録
-				if(esm.isRunning() == true){
+				if(esm.isRunning()){
 					saveEntryActions(esm.getCurrentState(index), esm.getVertexList(v), t);
 					//saveEntryActions(esm.getCurrentTreeState(), esm.getNewTreeState(v), t);
 				}
@@ -871,7 +898,7 @@ IEntitySelectionListener
 				for(IVertex ps : pss){
 					v = ps;
 
-					if(showInitialPseudoState == true){
+					if(showInitialPseudoState){
 						System.out.println(ExecStateMachine.getInitialPseudoStateName(v));
 						execResults.add(ExecStateMachine.getInitialPseudoStateName(v));
 						execPresentations.add(getPresentation(v));
@@ -931,7 +958,7 @@ IEntitySelectionListener
 				break;
 			}
 
-		} // for 100 times
+		} // for GO_NEXT_VERTEX_LIMIT times
 
 	}
 
@@ -1011,7 +1038,7 @@ IEntitySelectionListener
 	// command functions
 	private boolean isExecutableCommand(String command){
 		// コメント行でない
-		if(command.startsWith("//") == true){
+		if(command.startsWith("//") ){
 			return false;
 		}
 		//　ラベルとIDのセパレーターがある
@@ -1082,7 +1109,7 @@ IEntitySelectionListener
 
 
 		// 状態の親やイベント遷移前の状態を目立たせる
-		if(showPresentationVertexs == true){
+		if(showPresentationVertexs ){
 			// 状態だったら、親を目立たせる
 			if(p.getModel() instanceof IVertex){
 				IVertex v = (IVertex)p.getModel();

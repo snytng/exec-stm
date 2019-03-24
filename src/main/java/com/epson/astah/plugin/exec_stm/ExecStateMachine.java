@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import com.change_vision.jude.api.inf.exception.InvalidUsingException;
 import com.change_vision.jude.api.inf.model.IPseudostate;
@@ -417,6 +416,17 @@ public class ExecStateMachine {
 		return  "    " + "-" + gstr + "-> " + estr;
 	}
 
+	public ITransition getTransitionFromVertex(IVertex nv, ITransition t){
+		ITransition[] vts = nv.getOutgoings();
+		
+		for(ITransition vt : vts){
+			if(ExecStateMachine.getTransitionName(vt).equals(ExecStateMachine.getTransitionName(t))){
+				return vt;
+			}
+		}
+		return null;
+	}
+	
 	public boolean hasTransiton(ITransition t) {
 		for(ITransition smt : sm.getTransitions()){
 			if(smt.equals(t)){
