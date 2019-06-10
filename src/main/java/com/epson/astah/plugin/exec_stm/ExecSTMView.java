@@ -80,7 +80,7 @@ IEntitySelectionListener
 
 		initProperties();
 		initComponents();
-		addDiagramListeners();
+		//addDiagramListeners();
 	}
 
 	private void initProperties() {
@@ -128,6 +128,11 @@ IEntitySelectionListener
 	private void addDiagramListeners(){
 		diagramViewManager.addDiagramEditorSelectionListener(this);
 		diagramViewManager.addEntitySelectionListener(this);	
+	}
+
+	private void removeDiagramListeners(){
+		diagramViewManager.removeDiagramEditorSelectionListener(this);
+		diagramViewManager.removeEntitySelectionListener(this);	
 	}
 
 	// panes
@@ -1244,9 +1249,12 @@ IEntitySelectionListener
 
 	@Override
 	public void activated() {
+		addDiagramListeners();
 	}
 
 	@Override
 	public void deactivated() {
+		removeDiagramListeners();
+		clearAllViewProperties();
 	}
 }
