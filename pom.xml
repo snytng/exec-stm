@@ -282,6 +282,6 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
-	<version>0.6.2b</version>
+	<version>0.6.2</version>
 	<description>%bundle.description</description>
 </project>
