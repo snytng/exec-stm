@@ -1,19 +1,19 @@
 Manifest-Version: 1.0
 Astah-Edition: pro,uml
 Astah-Version: 8.0
-Bnd-LastModified: 1560126840632
+Bnd-LastModified: 1560165282630
 Build-Jdk: 1.8.0_212
 Built-By: 0098017
 Bundle-Activator: com.epson.astah.plugin.exec_stm.Activator
-Bundle-Description: This plugin executes State Machine.
+Bundle-Description: %bundle.description
 Bundle-ManifestVersion: 2
-Bundle-Name: exec_stm
+Bundle-Name: %bundle.name
 Bundle-SymbolicName: com.epson.astah.plugin.exec_stm; singleton:=true
-Bundle-Version: 0.6.0.2a
+Bundle-Version: 0.6.0.2b
 Created-By: Apache Maven Bundle Plugin
 Embed-Dependency: *;scope=compile|runtime;type=!pom
 Embed-Transitive: true
-Export-Package: com.epson.astah.plugin.exec_stm;version="0.6.0.2a";uses:
+Export-Package: com.epson.astah.plugin.exec_stm;version="0.6.0.2b";uses:
  ="com.change_vision.jude.api.inf.exception,com.change_vision.jude.api.i
  nf.model,com.change_vision.jude.api.inf.ui,com.change_vision.jude.api.i
  nf.view,javax.swing,org.osgi.framework"

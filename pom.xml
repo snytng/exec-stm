@@ -12,7 +12,7 @@
 	<groupId>com.epson.astah.plugin.exec_stm</groupId>
 	<artifactId>exec_stm</artifactId>
 	<packaging>bundle</packaging>
-	<name>exec_stm</name>
+	<name>%bundle.name</name>
 	<pluginRepositories>
 		<pluginRepository>
 			<id>local_astah_repository</id>
@@ -282,6 +282,6 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
-	<version>0.6.2a</version>
-	<description>This plugin executes State Machine.</description>
+	<version>0.6.2b</version>
+	<description>%bundle.description</description>
 </project>

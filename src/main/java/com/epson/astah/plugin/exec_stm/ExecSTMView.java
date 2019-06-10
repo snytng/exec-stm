@@ -1161,7 +1161,9 @@ IEntitySelectionListener
 	private void clearAllViewProperties(){
 		// 選択図のビュープロパティーをクリアする
 		try {
-			diagramViewManager.clearAllViewProperties(selectedDiagram);
+			if(selectedDiagram != null){
+				diagramViewManager.clearAllViewProperties(selectedDiagram);
+			}
 		} catch (InvalidUsingException e) {
 			e.printStackTrace();
 		}
