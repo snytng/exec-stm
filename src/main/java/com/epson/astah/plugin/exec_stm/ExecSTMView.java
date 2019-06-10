@@ -682,8 +682,8 @@ IEntitySelectionListener
 
 					// 最初の状態が設定できたら実行
 					if(v != null){
-						int index = 0;
-						goNextVertex(v, t, index);
+						esm.pushState(v);
+						goNext(t);
 						isCommandExecuted  = true;
 					}
 				}
@@ -818,6 +818,23 @@ IEntitySelectionListener
 		saveTransitionAction(vt);
 	}
 
+	private void goTransition(ITransition vt, IVertex v) {
+		// 遷移の記録
+		System.out.println(ExecStateMachine.getTransitionName(vt));
+		execResults.add(ExecStateMachine.getTransitionName(vt));
+		execPresentations.add(getPresentation(vt));
+
+		// 今までの状態から退場アクションを記録
+		// TODO
+		//saveExitActions(esm.getCurrentState(index), esm.getVertexList(v), vt); 
+
+		// 遷移アクションを記録
+		// TODO
+		//saveTransitionAction(vt);
+	}
+
+
+	
 	private void saveEntryActions(final List<IVertex> from, final List<IVertex> to, ITransition t){
 		java.util.Collections.reverse(to);
 		for(IVertex tov : to){
@@ -892,7 +909,7 @@ IEntitySelectionListener
 				// 状態の初期化
 				esm.initState(s);
 
-				// 状態の疑似開始状態へ進む
+				// 状態に含まれる領域ごとの疑似開始状態へ進む
 				List<IPseudostate> pss = esm.goIntoState(s);
 				System.out.println(s.getName() + " has " + pss.size() + " pseudostate(s).");
 				for(IVertex ps : pss){
@@ -959,6 +976,144 @@ IEntitySelectionListener
 			}
 
 		} // for GO_NEXT_VERTEX_LIMIT times
+
+	}
+
+	private void goNext(ITransition t) {
+		
+		// 状態に入ったら、開始疑似状態、履歴状態、null遷移で進めるところまで進む
+		// 同じ状態を繰り返したら終了。
+
+		// あるいは無限ループを防止するために上限回(GO_NEXT_VERTEX_LIMIT)で終了。
+		for(int i = 0; i < GO_NEXT_VERTEX_LIMIT; i++){
+
+			LOOP: for(IVertex v : esm.getStates()){
+
+				System.out.println("goNext:" + i + ",v=" + v.getName());
+
+				// 疑似状態だったら、
+				if(v instanceof IPseudostate){
+					System.out.println(v.getName() + " is IPseudoState");
+
+					// 新しい状態への入場アクションを記録
+					if(esm.isRunning()){
+						// TODO 
+						//saveEntryActions(esm.getCurrentState(index), esm.getVertexList(v), t);
+						//saveEntryActions(esm.getCurrentTreeState(), esm.getNewTreeState(v), t);
+					}
+
+					// 状態の記録
+					System.out.println(ExecStateMachine.getVertexName(v));
+					execResults.add(ExecStateMachine.getVertexName(v));
+					execPresentations.add(getPresentation(v));
+
+					// 履歴を記憶
+					esm.saveHistoryState();			
+
+				} 
+				// 通常の状態だったら、
+				else if(v instanceof IState){
+					IState s = (IState)v;
+					System.out.println(s.getName() + " is IState");
+
+					// 新しい状態への入場アクションを記録
+					// TODO
+					//saveEntryActions(esm.getCurrentState(0), esm.getVertexList(v), t);
+
+					// 状態の記録
+					System.out.println(ExecStateMachine.getVertexName(v));
+					execResults.add(ExecStateMachine.getVertexName(v));
+					execPresentations.add(getPresentation(v));
+
+					// 履歴を記憶
+					esm.saveHistoryState();			
+
+					// 状態の初期化
+					esm.initState(s);
+
+					// 状態に含まれる領域ごとの疑似開始状態へ進む
+					List<IPseudostate> pss = esm.goIntoState(s);
+					System.out.println(s.getName() + " has " + pss.size() + " pseudostate(s).");
+					if(! pss.isEmpty()){
+						for(IVertex ps : pss){
+							v = ps;
+
+							if(showInitialPseudoState){
+								System.out.println(ExecStateMachine.getInitialPseudoStateName(v));
+								execResults.add(ExecStateMachine.getInitialPseudoStateName(v));
+								execPresentations.add(getPresentation(v));
+							}
+
+							esm.pushNextState(v);
+						}
+						// 複数の次状態があれば一旦枠から出て再開
+						break LOOP;
+					}
+				}
+				
+				// 履歴状態だったら、履歴へ遷移
+				if(v instanceof IPseudostate){
+					IVertex hv = esm.getHistoryState((IPseudostate)v);
+					if(hv != null){
+						v = hv;
+						System.out.println(ExecStateMachine.getVertexName(v));
+						execResults.add(ExecStateMachine.getVertexName(v));
+						execPresentations.add(getPresentation(v));
+						
+						esm.pushNextState(v);
+
+					}
+				}
+
+				// 新しい状態への入場アクションを記録
+				// TODO
+				// saveEntryActions(esm.getCurrentState(index), esm.getVertexList(v), null);
+
+				// 履歴を記憶
+				esm.saveHistoryState();			
+
+				// null遷移
+				for(IVertex cv : esm.getVertexList(v)){
+					ITransition[] cvts = cv.getOutgoings();
+					System.out.println("nvts size=" + cvts.length);
+
+					// 出力遷移がなければ、親状態のnull遷移を確認する
+					if(cvts.length == 0){
+						continue;
+					}
+
+					// 出力遷移があれば、
+					for(ITransition cvt : cvts){
+						if(ExecStateMachine.isNullTransition(cvt)){
+
+							v = cvt.getTarget();
+
+							goTransition(cvt, v);
+
+							t = cvt;
+
+							esm.pushNextState(v);
+							
+							break;
+						}
+					}
+					break;
+				}
+
+				// 状態の変化がなければ終了
+				if(){
+					break;
+				}
+
+			} // for GO_NEXT_VERTEX_LIMIT times
+
+			// 現在の状態を更新
+			esm.pushNextState(v);
+
+		}
+		
+		// 次の状態を新しい状態にする
+		esm.goNextStates();
 
 	}
 

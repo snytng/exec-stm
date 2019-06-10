@@ -37,6 +37,8 @@ public class ExecStateMachine {
 		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
 		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
 
+		initStates();
+		
 		initHistory();
 
 		initRegion();
@@ -158,27 +160,22 @@ public class ExecStateMachine {
 			if(v instanceof IState){
 				IState s = (IState)v;
 				int regionSize = s.getRegionSize();
-				if(regionSize > 1){
-					IVertex[][] regionVertices = new IVertex[regionSize][];
-					try {
-						System.out.println("@@ multipleRegionVertex " + v.getName() + "=" + regionVertices.length);
-						for(int regionNo = 0; regionNo < regionSize; regionNo++){
-							regionVertices[regionNo] = s.getSubvertexes(regionNo);
-							System.out.print("@@ multipleRegionVertex " + v.getName() + "-" + regionNo + "=" + regionVertices[regionNo].length);
-							System.out.print("->");
-							for(IVertex subv : regionVertices[regionNo]){
-								System.out.print(subv.getName() + " ");
-								parentVertex.put(subv, v);
-							}
-							System.out.println();
+				IVertex[][] regionVertices = new IVertex[regionSize][];
+				try {
+					System.out.println("@@ multipleRegionVertex " + v.getName() + "=" + regionVertices.length);
+					for(int regionNo = 0; regionNo < regionSize; regionNo++){
+						regionVertices[regionNo] = s.getSubvertexes(regionNo);
+						System.out.print("@@ multipleRegionVertex " + v.getName() + "-" + regionNo + "=" + regionVertices[regionNo].length);
+						System.out.print("->");
+						for(IVertex subv : regionVertices[regionNo]){
+							System.out.print(subv.getName() + " ");
+							parentVertex.put(subv, v);
 						}
-						multipleRegionVertexMap.put(v, regionVertices);
-					} catch (InvalidUsingException e) {
-						e.printStackTrace();
+						System.out.println();
 					}
-
-				} else {
-					multipleRegionVertexMap.put(v, new IVertex[][]{{v}});
+					multipleRegionVertexMap.put(v, regionVertices);
+				} catch (InvalidUsingException e) {
+					e.printStackTrace();
 				}
 			}
 		}
@@ -228,7 +225,6 @@ public class ExecStateMachine {
 	public List<IVertex> getVertexList(IVertex v) {
 		List<IVertex> verticies = new ArrayList<IVertex>();
 		IVertex vv = v;
-
 		do{
 			verticies.add(vv);
 			//System.out.println("## " + verticies.size() + ":" + "[" + vv.getName() + "]");
@@ -290,14 +286,23 @@ public class ExecStateMachine {
 			}
 		}
 	}
-
+	
 	public List<IPseudostate> goIntoState(IState s){
-		List<IPseudostate> ret = new ArrayList<IPseudostate>();
+		IVertex[][] subvertices = getRegionVertices(s);
+		System.out.println(s.getName() + " has " + subvertices.length + " regions.");
+		
+		List<IPseudostate> p = new ArrayList<IPseudostate>();
+		for(IVertex[] svs : subvertices){
+			p.addAll(goIntoState(svs));
+		}
+		return p;
+	}
 
-		IVertex[] svs = s.getSubvertexes();
-		//開始疑似状態へ進む
+	//開始疑似状態を取得する
+	public List<IPseudostate> goIntoState(IVertex[] svs){
+		List<IPseudostate> ret = new ArrayList<IPseudostate>();
 		for(IVertex sv : svs){
-			System.out.println(s.getName() + " has " + sv.getName());
+			//System.out.println(s.getName() + " has " + sv.getName());
 			if(sv instanceof IPseudostate){
 				IPseudostate pse = (IPseudostate)sv;
 				System.out.println(pse.getName() + " is IPseudoState");
@@ -474,6 +479,41 @@ public class ExecStateMachine {
 		else {
 			return IsIn.NOTIN;
 		}
+	}
+	
+	
+	// no_index design
+	private List<IVertex> currentStates = new ArrayList<IVertex>();
+	private List<IVertex> nextStates = new ArrayList<IVertex>();
+	public void initStates(){
+		currentStates = new ArrayList<IVertex>();
+		nextStates = new ArrayList<IVertex>();
+	}
+
+	public void pushState(IVertex v){
+		currentStates.add(v);
+	}
+
+	public List<IVertex> getStates(){
+		return currentStates;
+	}
+
+	public void pushNextState(IVertex v){
+		nextStates.add(v);
+	}
+	
+	public List<IVertex> getNextStates(){
+		return nextStates;
+	}
+	
+	public void goNextStates(){
+		currentStates = nextStates;
+		nextStates = new ArrayList<IVertex>();
+	}
+
+	public boolean areStatesUpdated(){
+		Collections.
+		return false;
 	}
 
 }
