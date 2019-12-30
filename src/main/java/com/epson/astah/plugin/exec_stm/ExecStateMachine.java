@@ -16,40 +16,108 @@ import com.change_vision.jude.api.inf.model.IVertex;
 import com.epson.util.TreeNode;
 
 public class ExecStateMachine {
+	
+	
 	private IStateMachine sm = null;
 
 	private List<IVertex> vertices = null;
 	private TreeNode<IVertex> currentVerticies = null; 
 	private List<IVertex> currentVertex = null;
+
+	
 	private Map<IVertex, IVertex> shallowHistoryPseudostateMap = null;
 	private Map<IVertex, IVertex> deepHistoryPseudostateMap = null;
+	
 	private Map<IVertex, IVertex[][]> multipleRegionVertexMap = null;
+	
 	private Map<IVertex, IVertex> parentVertex = null;
 
+	private List<ITransition> transitions = null;
+	private Map<String, List<IVertex>> transitionVertexMap = null;
+	
 	public ExecStateMachine(IStateMachine sm){
 		this.sm  = sm;
 	}
 
 	public void init(){
 		// 状態遷移実行のためのデータをリセット
-		currentVerticies = new TreeNode<IVertex>();
-		currentVertex = new ArrayList<IVertex>();
-		shallowHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
-		deepHistoryPseudostateMap = new HashMap<IVertex, IVertex>();
+		currentVerticies = new TreeNode<>();
+		currentVertex = new ArrayList<>();
+		shallowHistoryPseudostateMap = new HashMap<>();
+		deepHistoryPseudostateMap = new HashMap<>();
 
 		initStates();
 		
 		initHistory();
 
 		initRegion();
+		
+		initTransitionVertex();
+		
+	}
+	
+	private void initTransitionVertex(){
+		transitionVertexMap = new HashMap<>();
+		
+		for(ITransition t : getAllTransitions()){
+			List<IVertex> vs = null;
+			String key = t.getName();
+			if(transitionVertexMap.keySet().contains(key)){
+				vs = transitionVertexMap.get(key);
+			} else {
+				vs = new ArrayList<>();
+			}
+			vs.add(t.getSource());
+			transitionVertexMap.put(key, vs);
+		}
+		
+		transitionVertexMap.keySet().stream()
+		.forEach(key -> {
+			System.out.println("@ITransitionVertex=" + key);
+			List<IVertex> vs = transitionVertexMap.get(key);
+			for(IVertex v : vs){
+				System.out.println("\t" + v.getName());
+			}
+			
+		});
+	}
+	
+	// Transitions
+	private List<ITransition> getAllTransitions(){
+		if(transitions != null){
+			return transitions;
+		}
+
+		transitions = new ArrayList<>(); 
+		ITransition[] ts = sm.getTransitions();
+		System.out.println("@@ getAllTransitions size=" + ts.length);
+		for(ITransition t : ts){
+			transitions.add(t);
+			System.out.println("@@ getAllTransitions " + t.getName());
+		}
+		
+		return transitions;
 	}
 
+	/**
+	 * IVertexとイベント名からITransitionを取得する
+	 */
+	private ITransition getTransition(IVertex v, String transitionName){
+		for(ITransition t : v.getOutgoings()){
+			if(t.getName().equals(transitionName)){
+				return t;
+			}
+		}
+		return null;
+	}	
+
+	// Verticies
 	public List<IVertex> getAllVerticies(){
 		if(vertices != null){
 			return vertices;
 		}
 
-		vertices = new ArrayList<IVertex>(); 
+		vertices = new ArrayList<>(); 
 		IVertex[] vs = sm.getVertexes();
 		System.out.println("@@ getAllVerticies size=" + vs.length);
 		for(IVertex v : vs){
@@ -157,6 +225,7 @@ public class ExecStateMachine {
 		multipleRegionVertexMap = new HashMap<IVertex, IVertex[][]>(); 
 		parentVertex = new HashMap<IVertex, IVertex>();
 		for(IVertex v : getAllVerticies()){
+			
 			if(v instanceof IState){
 				IState s = (IState)v;
 				int regionSize = s.getRegionSize();
@@ -178,6 +247,7 @@ public class ExecStateMachine {
 					e.printStackTrace();
 				}
 			}
+			
 		}
 	}
 
@@ -512,7 +582,8 @@ public class ExecStateMachine {
 	}
 
 	public boolean areStatesUpdated(){
-		Collections.
+		// TODO 実装できていない
+		//Collections.
 		return false;
 	}
 
