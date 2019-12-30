@@ -1101,14 +1101,14 @@ IEntitySelectionListener
 				}
 
 				// 状態の変化がなければ終了
-				if(){
+				if(esm.areStatesUpdated()){
 					break;
 				}
 
-			} // for GO_NEXT_VERTEX_LIMIT times
+				// 現在の状態を更新
+				esm.pushNextState(v);
 
-			// 現在の状態を更新
-			esm.pushNextState(v);
+			} // for GO_NEXT_VERTEX_LIMIT times
 
 		}
 		

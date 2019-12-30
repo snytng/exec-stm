@@ -47,15 +47,128 @@ public class ExecStateMachine {
 		deepHistoryPseudostateMap = new HashMap<>();
 
 		initStates();
-		
-		initHistory();
-
 		initRegion();
-		
 		initTransitionVertex();
 		
+		initHistory();
 	}
 	
+	// Verticies
+	public List<IVertex> getAllVerticies(){
+		if(vertices != null){
+			return vertices;
+		}
+
+		vertices = new ArrayList<>(); 
+		IVertex[] vs = sm.getVertexes();
+		System.out.println("@@ getAllVerticies size=" + vs.length);
+		
+		for(IVertex v : vs){
+			System.out.println("@@ getAllVerticies " + v.getName());
+			if(v instanceof IState){
+				IState s = (IState)v;
+				vertices.add(s);
+				getAllVerticies(vertices, s);
+			}
+		}
+		
+		return vertices;
+	}
+
+	private void getAllVerticies(List<IVertex> vertices, IState state){
+		IVertex[] vs = state.getSubvertexes();
+
+		if(vs.length == 0){
+			return;
+		}
+		
+		System.out.println("@@ getAllVerticies(List) size=" + vs.length);
+		for(IVertex v : vs){
+			System.out.println("@@ getAllVerticies(List) " + v.getName());
+			if(v instanceof IState){
+				IState s = (IState)v;
+				vertices.add(s);
+				getAllVerticies(vertices, s);
+			}
+		}
+	}	
+
+	/**
+	 * 領域データベースを作成
+	 */
+	private void initRegion() {
+		multipleRegionVertexMap = new HashMap<>(); 
+		parentVertex = new HashMap<>();
+		for(IVertex v : getAllVerticies()){
+			
+			if(v instanceof IState){
+				IState s = (IState)v;
+				int regionSize = s.getRegionSize();
+				IVertex[][] regionVertices = new IVertex[regionSize][];
+				try {
+					System.out.println("@@ multipleRegionVertex " + v.getName() + "=" + regionVertices.length);
+					for(int regionNo = 0; regionNo < regionSize; regionNo++){
+						regionVertices[regionNo] = s.getSubvertexes(regionNo);
+						System.out.print("@@ multipleRegionVertex " + v.getName() + "-" + regionNo + "=" + regionVertices[regionNo].length);
+						System.out.print("->");
+						for(IVertex subv : regionVertices[regionNo]){
+							System.out.print(subv.getName() + " ");
+							parentVertex.put(subv, v);
+						}
+						System.out.println();
+					}
+					multipleRegionVertexMap.put(v, regionVertices);
+				} catch (InvalidUsingException e) {
+					e.printStackTrace();
+				}
+			}
+			
+		} // for
+		
+	}
+
+	public List<IVertex> getAllVerticies(){
+		if(vertices != null){
+			return vertices;
+		}
+
+		vertices = new ArrayList<>(); 
+		IVertex[] vs = sm.getVertexes();
+		System.out.println("@@ getAllVerticies size=" + vs.length);
+		
+		for(IVertex v : vs){
+			System.out.println("@@ getAllVerticies " + v.getName());
+			if(v instanceof IState){
+				IState s = (IState)v;
+				vertices.add(s);
+				getAllVerticies(vertices, s);
+			}
+		}
+		
+		return vertices;
+	}
+
+	private void getAllVerticies(List<IVertex> vertices, IState state){
+		IVertex[] vs = state.getSubvertexes();
+
+		if(vs.length == 0){
+			return;
+		}
+		
+		System.out.println("@@ getAllVerticies(List) size=" + vs.length);
+		for(IVertex v : vs){
+			System.out.println("@@ getAllVerticies(List) " + v.getName());
+			if(v instanceof IState){
+				IState s = (IState)v;
+				vertices.add(s);
+				getAllVerticies(vertices, s);
+			}
+		}
+	}	
+	
+	/**
+	 * 遷移データベースを初期化
+	 */
 	private void initTransitionVertex(){
 		transitionVertexMap = new HashMap<>();
 		
@@ -82,7 +195,6 @@ public class ExecStateMachine {
 		});
 	}
 	
-	// Transitions
 	private List<ITransition> getAllTransitions(){
 		if(transitions != null){
 			return transitions;
@@ -99,9 +211,6 @@ public class ExecStateMachine {
 		return transitions;
 	}
 
-	/**
-	 * IVertexとイベント名からITransitionを取得する
-	 */
 	private ITransition getTransition(IVertex v, String transitionName){
 		for(ITransition t : v.getOutgoings()){
 			if(t.getName().equals(transitionName)){
@@ -110,50 +219,6 @@ public class ExecStateMachine {
 		}
 		return null;
 	}	
-
-	// Verticies
-	public List<IVertex> getAllVerticies(){
-		if(vertices != null){
-			return vertices;
-		}
-
-		vertices = new ArrayList<>(); 
-		IVertex[] vs = sm.getVertexes();
-		System.out.println("@@ getAllVerticies size=" + vs.length);
-		for(IVertex v : vs){
-			if(v instanceof IState){
-				vertices.add(v);
-				System.out.println("@@ getAllVerticies " + v.getName());
-				getAllVerticies(vertices, (IState)v);
-			}
-		}
-		return vertices;
-	}
-
-	private void getAllVerticies(List<IVertex> lv, IState s){
-		IVertex[] vs = s.getSubvertexes();
-
-		System.out.println("@@ getAllVerticies(List) size=" + vs.length);
-		for(IVertex v : vs){
-			if(v instanceof IState){
-				lv.add(v);
-				System.out.println("@@ getAllVerticies(List) " + v.getName());
-				getAllVerticies(lv, (IState)v);
-			}
-		}
-	}	
-
-	/**
-	 * 名前からIVertexを取得する
-	 */
-	public IVertex getVertexOf(String name){
-		for(IVertex v : getAllVerticies()){
-			if(v.getName().equals(name)){
-				return v;
-			}
-		}
-		return null;
-	}
 
 	/**
 	 * 履歴状態を初期化
@@ -218,37 +283,16 @@ public class ExecStateMachine {
 
 	}
 
-	/**
-	 * 領域データベースを作成
+	/*
+	 * test functions 
 	 */
-	private void initRegion() {
-		multipleRegionVertexMap = new HashMap<IVertex, IVertex[][]>(); 
-		parentVertex = new HashMap<IVertex, IVertex>();
+	public IVertex getVertexOf(String name){
 		for(IVertex v : getAllVerticies()){
-			
-			if(v instanceof IState){
-				IState s = (IState)v;
-				int regionSize = s.getRegionSize();
-				IVertex[][] regionVertices = new IVertex[regionSize][];
-				try {
-					System.out.println("@@ multipleRegionVertex " + v.getName() + "=" + regionVertices.length);
-					for(int regionNo = 0; regionNo < regionSize; regionNo++){
-						regionVertices[regionNo] = s.getSubvertexes(regionNo);
-						System.out.print("@@ multipleRegionVertex " + v.getName() + "-" + regionNo + "=" + regionVertices[regionNo].length);
-						System.out.print("->");
-						for(IVertex subv : regionVertices[regionNo]){
-							System.out.print(subv.getName() + " ");
-							parentVertex.put(subv, v);
-						}
-						System.out.println();
-					}
-					multipleRegionVertexMap.put(v, regionVertices);
-				} catch (InvalidUsingException e) {
-					e.printStackTrace();
-				}
+			if(v.getName().equals(name)){
+				return v;
 			}
-			
 		}
+		return null;
 	}
 
 	public IVertex[][] getRegionVertices(IVertex vertex){
@@ -258,6 +302,10 @@ public class ExecStateMachine {
 	public IVertex getParentVertex(IVertex v){
 		return parentVertex.getOrDefault(v, null);
 	}
+	
+	/*
+	/* execution functions
+	 */
 	
 	public boolean isRunning(){
 		return (currentVertex != null && currentVertex.isEmpty() == false);
